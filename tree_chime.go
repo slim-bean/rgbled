@@ -67,7 +67,7 @@ func setupChimes(ctx context.Context, controller led.LEDController, pixels []led
 	pattern.ChimeDue = func() bool {
 		now := time.Now()
 		target := bellNext(now)
-		if target.Hour() < 9 || target.Hour() > 21 || target.Equal(last) {
+		if target.Hour() < 7 || target.Hour() > 22 || target.Equal(last) {
 			return false
 		}
 		left := target.Add(-bellLead - delay).Sub(now)

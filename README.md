@@ -40,4 +40,4 @@ sudo env RGBLED_WAV="$PWD/tree-mix" RGBLED_PCM="$DEV" RGBLED_TEST=once ./rgbled
 
 `once` plays the melody and three tolls, then exits. Restart the old LED service afterward. `RGBLED_TEST=1` continues normal operation after the test. For regular service set `RGBLED_WAV` to the absolute audio directory and `RGBLED_PCM` to the device, omitting `RGBLED_TEST`. Unset `RGBLED_WAV` for lights only.
 
-From 9 am through 9 pm local time, the melody starts 20 seconds before the hour so the first toll lands on the hour. Four groups of 45 LEDs follow the melody; the whole string pulses gold for each toll. If the lights lead the audio by 60 ms, set `RGBLED_DELAY=60ms` to compensate. `cues.csv` lists the recording timings.
+From 7 am through 10 pm inclusive, local time, the melody starts 20 seconds before the hour so the first toll lands on the hour. Four groups of 45 LEDs follow the melody; the whole string pulses gold for each toll. If the lights lead the audio by 60 ms, set `RGBLED_DELAY=60ms` to compensate. `cues.csv` lists the recording timings.
