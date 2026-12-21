@@ -1,8 +1,27 @@
-This is a simple project I made to take some Adafruit Dotstar LED's I had lying around and turn them into entertaining lights on our Christmas tree.a
+# Christmas tree lights
 
-There is nothing particularly elegant about this code, this was just meant to be a quick and dirty project to make some fun patterns.a
+A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around the tree trunk, a relay for the star, and an optional hourly Westminster chime.
 
-I was running it on a Raspberry Pi Zero
+## Animation guide
+
+Two new scenes play, then one of the original chases, Collide or Breath. Each group shuffles independently, so every new scene plays once in roughly two minutes. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.
+
+![Eight time plots of the spiral animations](docs/spiral.png)
+
+| Scene | What to watch for |
+|---|---|
+| Northern Lights | Green and violet curtains drifting through one another |
+| First Snow | Icy trails gathering and spreading out over deep blue |
+| Peppermint | Curving red and cream bands with narrow green stripes |
+| Hearth | Orange flicker and rising embers |
+| Starburst | Four gold fuses opening into different colored sparks |
+| Fireflies | Little gold lights pulsing independently against evergreen |
+| Solstice | Blue and gold comets crossing with a violet ripple |
+| Stained Glass | Jewel tones with moving white glints |
+
+To add a scene, register it in `pkg/pattern/spiral.go`. The painter takes a position along the wire (0 to 1) and elapsed seconds, and returns RGB intensities (0 to 1). The shared renderer handles fades, 30 fps pacing and chime interruptions. Run `go test ./...` and `go test -bench=Spiral -benchmem ./pkg/pattern` to check the changes.
+
+## Build for Raspberry Pi Zero
 
 ```
 GOARM=6 GOARCH=arm GOOS=linux go build -o rgbled .

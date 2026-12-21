@@ -70,16 +70,8 @@ func main() {
 		controller.Finish()
 		return
 	}
-	cr := pattern.RedChase{}
-	cg := pattern.GreenChase{}
-	cb := pattern.BlueChase{}
-	cc := pattern.CyanChase{}
-	cv := pattern.VioletChase{}
-	c := pattern.Collide{}
-	b := pattern.Breath{}
 	nye := pattern.NewYear{}
-
-	d := []pattern.Pattern{cr, cg, cb, cc, cv, c, c, c, b, b, b}
+	show := newRotation()
 
 	for {
 		if time.Now().Month() == time.December &&
@@ -89,14 +81,14 @@ func main() {
 			time.Now().Second() > 49 {
 			nye.Display(controller, rgbLEDs)
 			for i := 0; i < 100; i++ {
-				d[random.Intn(len(d)-1)].Display(controller, rgbLEDs)
+				show.next().Display(controller, rgbLEDs)
 			}
 		} else if time.Now().Hour() > 5 {
 			if !starOn {
 				starPin.High()
 				starOn = true
 			}
-			d[random.Intn(len(d)-1)].Display(controller, rgbLEDs)
+			show.next().Display(controller, rgbLEDs)
 		} else {
 			if starOn {
 				starPin.Low()
