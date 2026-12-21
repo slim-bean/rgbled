@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math/rand"
 	"os"
@@ -14,7 +15,7 @@ import (
 	"rgbled/pkg/pattern"
 )
 
-const ledCount = 252
+const ledCount = 180
 
 var (
 	random = rand.New(rand.NewSource(time.Now().UnixNano()))
@@ -27,7 +28,10 @@ func main() {
 	}
 	starPin := rpio.Pin(17)
 	starPin.Mode(rpio.Output)
-	starPin.Low()
+	preview := os.Getenv("RGBLED_TEST") == "once"
+	if !preview {
+		starPin.Low()
+	}
 	starOn := false
 
 	controller := rpioapa102.NewLEDController(rpio.Spi0)
@@ -35,6 +39,8 @@ func main() {
 	rgbLEDs := make([]rpioapa102.LED, ledCount)
 
 	// catch signals and terminate the app
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	sigc := make(chan os.Signal, 1)
 	signal.Notify(sigc,
 		syscall.SIGHUP,
@@ -45,6 +51,7 @@ func main() {
 	// monitor for signals in the background
 	go func() {
 		s := <-sigc
+		cancel()
 		//ticker.Stop()
 		fmt.Println("\nreceived signal:", s)
 		//time.Sleep(speed)
@@ -58,6 +65,11 @@ func main() {
 		os.Exit(0)
 	}()
 
+	setupChimes(ctx, controller, rgbLEDs)
+	if preview {
+		controller.Finish()
+		return
+	}
 	cr := pattern.RedChase{}
 	cg := pattern.GreenChase{}
 	cb := pattern.BlueChase{}

@@ -7,6 +7,9 @@ import (
 	rpioapa102 "github.com/aggronerd/rpio-apa102"
 )
 
+// ChimeDue optionally plays a scheduled chime on the display goroutine.
+var ChimeDue func() bool
+
 type Pattern interface {
 	Display(c rpioapa102.LEDController, l []rpioapa102.LED)
 }
@@ -32,6 +35,9 @@ func (RedChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 	for i := 0; i < len(l); i++ {
 		l[i] = off
 	}
+	if ChimeDue != nil && ChimeDue() {
+		return
+	}
 	c.Write(l)
 
 	for i := 0; i < len(l); i++ {
@@ -39,6 +45,9 @@ func (RedChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i-6] = off
 		}
 		l[i] = red
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -48,6 +57,9 @@ func (RedChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i+5] = off
 		}
 		l[i] = red
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -59,6 +71,9 @@ func (GreenChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 	for i := 0; i < len(l); i++ {
 		l[i] = off
 	}
+	if ChimeDue != nil && ChimeDue() {
+		return
+	}
 	c.Write(l)
 
 	for i := 0; i < len(l); i++ {
@@ -66,6 +81,9 @@ func (GreenChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i-6] = off
 		}
 		l[i] = green
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -75,6 +93,9 @@ func (GreenChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i+5] = off
 		}
 		l[i] = green
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -86,6 +107,9 @@ func (BlueChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 	for i := 0; i < len(l); i++ {
 		l[i] = off
 	}
+	if ChimeDue != nil && ChimeDue() {
+		return
+	}
 	c.Write(l)
 
 	for i := 0; i < len(l); i++ {
@@ -93,6 +117,9 @@ func (BlueChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i-6] = off
 		}
 		l[i] = blue
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -102,6 +129,9 @@ func (BlueChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i+5] = off
 		}
 		l[i] = blue
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -113,6 +143,9 @@ func (CyanChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 	for i := 0; i < len(l); i++ {
 		l[i] = off
 	}
+	if ChimeDue != nil && ChimeDue() {
+		return
+	}
 	c.Write(l)
 
 	for i := 0; i < len(l); i++ {
@@ -120,6 +153,9 @@ func (CyanChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i-6] = off
 		}
 		l[i] = cyan
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -129,6 +165,9 @@ func (CyanChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i+5] = off
 		}
 		l[i] = cyan
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -140,6 +179,9 @@ func (VioletChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 	for i := 0; i < len(l); i++ {
 		l[i] = off
 	}
+	if ChimeDue != nil && ChimeDue() {
+		return
+	}
 	c.Write(l)
 
 	for i := 0; i < len(l); i++ {
@@ -147,6 +189,9 @@ func (VioletChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i-6] = off
 		}
 		l[i] = violet
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -156,6 +201,9 @@ func (VioletChase) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i+5] = off
 		}
 		l[i] = violet
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -176,6 +224,9 @@ func (Collide) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i] = red
 			l[len(l)-1-i] = blue
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -191,6 +242,9 @@ func (Collide) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 			l[i] = blue
 			l[len(l)-1-i] = green
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -203,6 +257,9 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: byte(i), Green: 0, Blue: 0, Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -210,6 +267,9 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: byte(i), Green: 0, Blue: 0, Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -217,12 +277,18 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: byte(i), Blue: 0, Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
 	for i := 255; i >= 0; i -= 5 {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: byte(i), Blue: 0, Brightness: 31}
+		}
+		if ChimeDue != nil && ChimeDue() {
+			return
 		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
@@ -231,6 +297,9 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: 0, Blue: byte(i), Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -238,12 +307,18 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: 0, Blue: byte(i), Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
 	for i := 0; i < 256; i += 5 {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: byte(i), Blue: byte(i), Brightness: 31}
+		}
+		if ChimeDue != nil && ChimeDue() {
+			return
 		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
@@ -252,6 +327,9 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: 0, Green: byte(i), Blue: byte(i), Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -259,12 +337,18 @@ func (Breath) Display(c rpioapa102.LEDController, l []rpioapa102.LED) {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: byte(i), Green: 0, Blue: byte(i), Brightness: 31}
 		}
+		if ChimeDue != nil && ChimeDue() {
+			return
+		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
 	}
 	for i := 255; i >= 0; i -= 5 {
 		for j := 0; j < len(l); j++ {
 			l[j] = rpioapa102.LED{Red: byte(i), Green: 0, Blue: byte(i), Brightness: 31}
+		}
+		if ChimeDue != nil && ChimeDue() {
+			return
 		}
 		c.Write(l)
 		time.Sleep(10 * time.Millisecond)
