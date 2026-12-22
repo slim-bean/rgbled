@@ -12,7 +12,7 @@ TOLL = 20 * RATE
 CROSSFADE = round(0.035 * RATE)
 WAKE_START = round(0.250 * RATE)  # 50 ms after the first E4 attack
 WAKE_LENGTH = round(0.750 * RATE)
-MAIN_GAIN = 10 ** (-15 / 20)
+MAIN_GAIN = 10 ** (-12 / 20)
 SUB_GAIN = 10 ** (-36 / 20)
 
 
