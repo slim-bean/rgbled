@@ -47,7 +47,7 @@ To re-enable, reverse the rename and repeat the last two commands.
 
 Build with the command above, not `make build` (which also deploys and restarts the lights without audio settings). Run `python3 prepare_audio.py /tmp/tree-mix` on the build host (Python 3.8+, NumPy and the `rubberband` CLI with the R3 engine). Copy the binary and the resulting `tree-mix/` directory to the Pi. Install `alsa-utils` for `aplay`. Check local time with `date`.
 
-The PCM5102A is wired left to the powered sub (−36 dB), right to the speaker amp (−18 dB). Use the rendered files, not the full-level `wav/` masters, which have opposite channel order. Start at low volume with the sub awake. The second comparison strike adds bass.
+The PCM5102A is wired left to the powered sub (−36 dB), right to the speaker amp (−15 dB). Use the rendered files, not the full-level `wav/` masters, which have opposite channel order. Start at low volume with the sub awake. The second comparison strike adds bass.
 
 ```sh
 aplay -L
