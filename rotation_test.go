@@ -3,34 +3,29 @@ package main
 import (
 	"reflect"
 	"testing"
+
+	"rgbled/pkg/pattern"
 )
 
-func TestRotation(t *testing.T) {
+func TestSpiralOnlyRotation(t *testing.T) {
 	r := newRotation()
-	classicTypes := make(map[reflect.Type]bool)
-	for _, p := range r.classics.items {
-		classicTypes[reflect.TypeOf(p)] = true
+	scenes := pattern.SpiralScenes()
+	if len(r.items) != len(scenes) || len(scenes) == 0 {
+		t.Fatal("expected only the spiral scenes")
 	}
-	seen := make(map[reflect.Type]bool)
-	spirals := 0
-	for i := 0; i < 3*len(r.classics.items)*len(r.spiral.items); i++ {
-		kind := reflect.TypeOf(r.next())
-		if classicTypes[kind] != (i%3 == 2) {
-			t.Fatalf("unexpected pattern %v at %d", kind, i)
-		}
-		if classicTypes[kind] {
-			if seen[kind] {
-				t.Fatalf("repeated %v before completing classic pass", kind)
+	previous := -1
+	for pass := 0; pass < 100; pass++ {
+		seen := make(map[int]bool)
+		for range scenes {
+			p := r.next()
+			if reflect.TypeOf(p) != reflect.TypeOf(scenes[r.last]) {
+				t.Fatalf("unexpected pattern %T", p)
 			}
-			seen[kind] = true
-			if len(seen) == len(classicTypes) {
-				seen = make(map[reflect.Type]bool)
+			if seen[r.last] || previous == r.last {
+				t.Fatalf("repeated scene %d in pass %d", r.last, pass)
 			}
-		} else {
-			spirals++
-			if r.spiral.index != spirals%len(r.spiral.items) {
-				t.Fatal("skipped a spiral scene")
-			}
+			seen[r.last] = true
+			previous = r.last
 		}
 	}
 }

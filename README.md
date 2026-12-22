@@ -4,7 +4,7 @@ A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around th
 
 ## Animation guide
 
-Two new scenes play, then one of the original chases, Collide or Breath. Each group shuffles independently, so every new scene plays once in roughly two minutes. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.
+Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.
 
 ![Eight time plots of the spiral animations](docs/spiral.png)
 
@@ -45,7 +45,7 @@ To re-enable, reverse the rename and repeat the last two commands.
 
 ## Optional hourly bells
 
-Build with the command above, not `make build` (which also deploys and restarts the lights without audio settings). Run `python3 prepare_audio.py /tmp/tree-mix` on the build host (Python 3.8+). Copy the binary and the resulting `tree-mix/` directory to the Pi. Install `alsa-utils` for `aplay`. Check local time with `date`.
+Build with the command above, not `make build` (which also deploys and restarts the lights without audio settings). Run `python3 prepare_audio.py /tmp/tree-mix` on the build host (Python 3.8+, NumPy and the `rubberband` CLI with the R3 engine). Copy the binary and the resulting `tree-mix/` directory to the Pi. Install `alsa-utils` for `aplay`. Check local time with `date`.
 
 The PCM5102A is wired left to the powered sub (−36 dB), right to the speaker amp (−18 dB). Use the rendered files, not the full-level `wav/` masters, which have opposite channel order. Start at low volume with the sub awake. The second comparison strike adds bass.
 
@@ -58,5 +58,7 @@ sudo env RGBLED_WAV="$PWD/tree-mix" RGBLED_PCM="$DEV" RGBLED_TEST=once ./rgbled
 ```
 
 `once` plays the melody and three tolls, then exits. Restart the old LED service afterward. `RGBLED_TEST=1` continues normal operation after the test. For regular service set `RGBLED_WAV` to the absolute audio directory and `RGBLED_PCM` to the device, omitting `RGBLED_TEST`. Unset `RGBLED_WAV` for lights only.
+
+The hourly mix keeps the original melody and bass reinforcement. The speaker track crossfades over 35 ms into octave-lower tolls at 20 s. A 750 ms, 200 Hz sub-only wake pulse (−46 dBFS peak, 75 ms fades) starts at 250 ms, just behind the first melody note. No lead time is added. The comparison file doesn't include the pulse or pitch shift.
 
 From 7 am through 10 pm inclusive, local time, the melody starts 20 seconds before the hour so the first toll lands on the hour. Four groups of 45 LEDs follow the melody; the whole string pulses gold for each toll. If the lights lead the audio by 60 ms, set `RGBLED_DELAY=60ms` to compensate. `cues.csv` lists the recording timings.
