@@ -1,5 +1,6 @@
 """Build the left-sub/right-speaker mix on the host, never on the Pi."""
 import argparse
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -77,3 +78,5 @@ if __name__ == '__main__':
     output.mkdir(parents=True, exist_ok=True)
     for name in [f'{hour:02}.wav' for hour in range(1, 13)] + ['compare.wav']:
         render(masters / name, output / name)
+    # The temple bell is already mixed for the Pi, including the wake-up pulse.
+    shutil.copyfile(masters / 'bonsho.wav', output / 'bonsho.wav')

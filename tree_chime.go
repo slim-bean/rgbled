@@ -22,11 +22,17 @@ func setupChimes(ctx context.Context, controller led.LEDController, pixels []led
 		delay = 0
 	}
 	clock := TreeBells{WavDir: dir, Device: os.Getenv("RGBLED_PCM"), Delay: delay}
-	play := func(count int) {
+	play := func(count int, temple bool) {
 		events := make(chan BellCue, 32)
 		done := make(chan error, 1)
 		clock.Cue = func(c BellCue) { events <- c }
-		go func() { done <- clock.Play(ctx, count) }()
+		go func() {
+			if temple {
+				done <- clock.playTemple(ctx)
+			} else {
+				done <- clock.Play(ctx, count)
+			}
+		}()
 		tick := time.NewTicker(20 * time.Millisecond)
 		defer tick.Stop()
 		frame := make([]led.LED, len(pixels))
@@ -44,6 +50,11 @@ func setupChimes(ctx context.Context, controller led.LEDController, pixels []led
 					continue
 				}
 				t := time.Since(cue.At).Seconds()
+				if temple {
+					templeFrame(frame, t)
+					controller.Write(frame)
+					continue
+				}
 				band := map[string]int{"B3": 0, "E4": 1, "F#4": 2, "G#4": 3}[cue.Note]
 				f := math.Exp(-t / 0.48)
 				if cue.Strike > 0 {
@@ -61,21 +72,22 @@ func setupChimes(ctx context.Context, controller led.LEDController, pixels []led
 		}
 	}
 	if mode := os.Getenv("RGBLED_TEST"); mode == "1" || mode == "once" {
-		play(3)
+		play(3, false)
+	} else if mode == "temple" {
+		play(1, true)
 	}
 	var last time.Time
 	pattern.ChimeDue = func() bool {
-		now := time.Now()
-		target := bellNext(now)
-		if target.Hour() < 7 || target.Hour() > 22 || target.Equal(last) {
-			return false
-		}
-		left := target.Add(-bellLead - delay).Sub(now)
-		if left > 0 || left < -time.Second {
+		target, due := chimeDue(time.Now(), last, delay)
+		if !due {
 			return false
 		}
 		last = target
-		play(bellCount(target))
+		if target.Minute() == 30 {
+			play(1, true)
+		} else {
+			play(bellCount(target), false)
+		}
 		return true
 	}
 }

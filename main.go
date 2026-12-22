@@ -28,7 +28,8 @@ func main() {
 	}
 	starPin := rpio.Pin(17)
 	starPin.Mode(rpio.Output)
-	preview := os.Getenv("RGBLED_TEST") == "once"
+	mode := os.Getenv("RGBLED_TEST")
+	preview := mode == "once" || mode == "temple"
 	if !preview {
 		starPin.Low()
 	}

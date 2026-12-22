@@ -1,6 +1,6 @@
 # Christmas tree lights
 
-A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around the tree trunk, a relay for the star, and an optional hourly Westminster chime.
+A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around the tree trunk, a relay for the star, and optional hourly Westminster chimes and a half-hour temple bell.
 
 ## Animation guide
 
@@ -57,7 +57,9 @@ aplay -D "$DEV" tree-mix/compare.wav
 sudo env RGBLED_WAV="$PWD/tree-mix" RGBLED_PCM="$DEV" RGBLED_TEST=once ./rgbled
 ```
 
-`once` plays the melody and three tolls, then exits. Restart the old LED service afterward. `RGBLED_TEST=1` continues normal operation after the test. For regular service set `RGBLED_WAV` to the absolute audio directory and `RGBLED_PCM` to the device, omitting `RGBLED_TEST`. Unset `RGBLED_WAV` for lights only.
+`once` plays the melody and three tolls, then exits. Use `RGBLED_TEST=temple` instead to preview the violet wave and single temple strike. Restart the old LED service afterward. `RGBLED_TEST=1` continues normal operation after the test. For regular service set `RGBLED_WAV` to the absolute audio directory and `RGBLED_PCM` to the device, omitting `RGBLED_TEST`. Unset `RGBLED_WAV` for lights only.
+
+At half past each hour from 7:30 am through 9:30 pm, a single bonshō sounds. `wav/bonsho.wav` is already mixed for the Pi and copied as-is. Its three-second lead includes the sub wake pulse. At the strike a violet wave expands from the center of the spiral over 2.4 seconds. The afterglow follows the bell's 0.34 Hz beating and fades out over the 28-second decay.
 
 The hourly mix keeps the original melody and bass reinforcement. The speaker track crossfades over 35 ms into octave-lower tolls at 20 s. A 750 ms, 200 Hz sub-only wake pulse (−46 dBFS peak, 75 ms fades) starts at 250 ms, just behind the first melody note. No lead time is added. The comparison file doesn't include the pulse or pitch shift.
 

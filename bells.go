@@ -1,4 +1,3 @@
-// Copy this file into an existing package main, or run with demo.go.
 // Playback needs only aplay, a working stereo output, and the supplied WAVs.
 package main
 
@@ -28,6 +27,7 @@ type TreeBells struct {
 	Cue    func(BellCue) // optional. Keep this fast, e.g. enqueue for the LED loop
 }
 
+const templeLead = 3 * time.Second
 const bellLead = 20 * time.Second
 const bellGap = 4500 * time.Millisecond
 
@@ -53,7 +53,19 @@ func (b TreeBells) Play(ctx context.Context, count int) error {
 	if count < 1 || count > 12 {
 		return fmt.Errorf("bell count must be 1 through 12")
 	}
-	path := filepath.Join(b.WavDir, fmt.Sprintf("%02d.wav", count))
+	return b.playFile(ctx, fmt.Sprintf("%02d.wav", count), func(start time.Time) []BellCue {
+		return bellPlan(start, count)
+	})
+}
+
+func (b TreeBells) playTemple(ctx context.Context) error {
+	return b.playFile(ctx, "bonsho.wav", func(start time.Time) []BellCue {
+		return []BellCue{{At: start.Add(templeLead), Strike: 1, Count: 1}}
+	})
+}
+
+func (b TreeBells) playFile(ctx context.Context, name string, plan func(time.Time) []BellCue) error {
+	path := filepath.Join(b.WavDir, name)
 	dev := b.Device
 	if dev == "" {
 		dev = "default"
@@ -69,7 +81,7 @@ func (b TreeBells) Play(ctx context.Context, count int) error {
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	for _, cue := range bellPlan(start, count) {
+	for _, cue := range plan(start) {
 		t := time.NewTimer(time.Until(cue.At))
 		select {
 		case err := <-done:
