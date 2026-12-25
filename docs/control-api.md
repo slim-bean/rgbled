@@ -1,0 +1,33 @@
+# Tree remote · v1
+
+Base URL on the shared Pi: `http://127.0.0.1:8080/api/v1`. On the trusted home LAN replace `127.0.0.1` with `rgbled.edjusted.com`. HTTP/1.1, JSON, keep-alive. No BLE or GPIO ownership required. Loopback needs no credentials. LAN access requires both an allowed source IP and credentials. For a browser use HTTP Basic username `tree` and the pairing code. For a device use `Authorization: Bearer <pairing-code>`. Retrieve the code via `ssh pi@rgbled.edjusted.com 'cat ~/.config/rgbled/key'`. HTTP is cleartext; use only on trusted networks, never forward this port to the Internet. No CORS or proxy support.
+
+The [Python example](../examples/tree_remote.py) has no dependencies. Run `python3 examples/tree_remote.py listen` for a read-only subscriber, or `python3 examples/tree_remote.py E4 --velocity 80` to ring one note. HTTP and event handlers live in `control.go`; the single display/audio owner in `show.go` serializes commands.
+
+## Buttons
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"note":"E4","velocity":96}' http://127.0.0.1:8080/api/v1/strike
+```
+
+`POST /strike` once on press (no release). Four pads in ascending order: `B3`, `E4`, `F#4`, `G#4` (MIDI 59, 64, 66, 68; send the **string**, not the MIDI number). Optional integer `velocity` 1–127 defaults to 96; 127 is full calibrated level. A momentary switch with ~25 ms debounce is sufficient. For dynamics, map a sensor's peak to velocity; do not connect a raw piezo directly to a GPIO. Up to four overlapping notes on the main speaker only; oldest voice slot is replaced. The server rejects repeats of the same note within 25 ms. Start with normally-open switches to ground, internal pull-ups and one GPIO per switch on the controller. The button client should debounce locally, reconnect on error and ignore release. No Note Off required. Use persistent HTTP (60 s idle timeout), no retries for missed strikes. No external clock required.
+
+## Controls
+
+POST with `Content-Type: application/json`. `202` accepted, `400` invalid, `409` busy (scheduled shows take priority), `429` too fast, `503` unavailable. Don't replay stale commands.
+
+- `/effect` `{"effect":"aurora","seconds":600}`. ID from state; 1–86400 seconds, 0/omitted until changed. `{"effect":"shuffle"}` resumes rotation. Holds survive chimes but not restart. The overnight lights-off schedule still applies.
+- `/play` `{"kind":"hourly","count":3}` (1–12) or `{"kind":"temple"}`. Optional `delay_ms` 0–120000, e.g. 60000 for BLE upload lead. Delay targets **file start**, not first toll.
+- `/stop` `{}` cancels pending/active audio including live voices, not future scheduled shows.
+
+## Pixel64 and clock subscribers
+
+`GET /state` or `curl -N http://127.0.0.1:8080/api/v1/events`. Server-sent events, JSON on each `data:` line. Named `state` on connect, on changes and once per second; `strike` for live pads (`note`, `velocity`, `at_ms`). Reconnect on EOF; no replay. Times are integer Unix milliseconds. Use `local_time` (RFC3339 with offset) for time of day. Never schedule BLE from packet arrival times.
+
+```json
+{"now_ms":1798203600000,"local_time":"2026-12-25T08:00:00-05:00","next":{"kind":"temple","count":1,"start_ms":1798205397000,"strike_ms":1798205400000,"source":"schedule"},"next_hourly":{"kind":"hourly","count":9,"start_ms":1798207180000,"strike_ms":1798207200000,"source":"schedule"},"pending":null,"playing":null}
+```
+
+State also includes `effects` (id/name), `effect` (current ID), `hold` (ID or empty), `until_ms` (0 if indefinite or shuffled), `lights` (bool), `error` (last playback failure). `next` and `next_hourly` describe future scheduled starts. `pending` is a delayed manual show, `playing` is the active show; same fields, `source` is `manual` or `schedule`. Deduplicate by source/kind/start_ms. If pending disappears without playback, cancel preparation. Treat an immediate manual start as best effort: if a BLE upload cannot finish, skip it rather than play late. Retain Pixel64's measured display offset and standalone clock fallback. The tree does not control the BLE connection.
+
+Hourly first toll = start + 20000 ms, then every 4500 ms. Intro cue offsets are in `cues.csv`. Temple strike = start + 3000 ms. `GET /events?pixels=1` additionally emits `pixels` events (~7 Hz, JSON base64 of 180 packed RGB triples in wire order, before brightness). Omit for clocks/buttons. No changes to system time; for a synthetic time-of-day preview use `POST /signal` `{"local_time":"2026-12-25T18:00:00-05:00"}`. Emits one named `signal` SSE event with `local_time` and `at_ms` (real send time); subscribers decide whether/how long to display it. Does not play audio or alter scheduled events.

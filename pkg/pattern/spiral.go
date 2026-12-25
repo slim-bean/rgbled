@@ -15,6 +15,18 @@ type scene struct {
 	paint   func(x, t float64) light
 }
 
+func (s scene) Name() string                                  { return s.name }
+func (s scene) Duration() time.Duration                       { return time.Duration(s.seconds * float64(time.Second)) }
+func (s scene) Frame(pixels []led.LED, elapsed time.Duration) { s.render(pixels, elapsed.Seconds()) }
+
+// Scene also supports externally paced rendering for the interactive show.
+type Scene interface {
+	Pattern
+	Name() string
+	Duration() time.Duration
+	Frame([]led.LED, time.Duration)
+}
+
 func SpiralScenes() []Pattern {
 	return []Pattern{
 		scene{"Northern Lights", 15, aurora},

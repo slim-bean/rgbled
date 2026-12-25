@@ -1,0 +1,222 @@
+'use strict'
+const $ = (id) => document.getElementById(id)
+const $$ = (selector) => document.querySelectorAll(selector)
+const api = '/api/v1/'
+let state,
+  connected = false,
+  source,
+  toastTimer
+function toast(text) {
+  $('toast').textContent = text
+  $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 3200)
+}
+function connection(ok) {
+  connected = ok
+  $('status').textContent = ok ? 'Live' : 'Reconnecting'
+  $('status').classList.toggle('online', ok)
+}
+async function send(op, data = {}) {
+  if (!connected) {
+    toast('Waiting for the tree to reconnect')
+    return false
+  }
+  try {
+    const res = await fetch(api + op, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!res.ok)
+      throw Error(
+        {
+          400: 'Check your settings',
+          409: 'A performance is already playing or due',
+          429: 'Too many taps',
+          503: 'Tree unavailable',
+        }[res.status] || 'Command failed',
+      )
+    return true
+  } catch (e) {
+    toast(e.message)
+    return false
+  }
+}
+function build(effects) {
+  for (const { id, name } of effects) {
+    const b = document.createElement('button')
+    b.className = 'tile'
+    b.dataset.effect = id
+    const art = document.createElement('canvas')
+    art.width = 440
+    art.height = 210
+    tileArt(art, id)
+    const text = document.createElement('span')
+    text.textContent = name
+    b.append(art, text)
+    b.onclick = () =>
+      send('effect', { effect: id, seconds: +$('duration').value })
+    $('gallery').append(b)
+  }
+}
+function clockText(h, m) {
+  return `${+h % 12 || 12}:${m} ${+h >= 12 ? 'PM' : 'AM'}`
+}
+const kind = (p) => (p.kind === 'temple' ? 'Temple bell' : 'Westminster')
+function update(s) {
+  if (!state) {
+    build(s.effects)
+    $('count').value = +s.local_time.slice(11, 13) % 12 || 12
+  }
+  if (s.error && s.error !== state?.error) toast('Audio failed: ' + s.error)
+  state = s
+  connection(true)
+  const iso = s.local_time,
+    hr = iso.slice(11, 13),
+    min = iso.slice(14, 16),
+    offset = iso.slice(19)
+  const time = clockText(hr, min)
+  $('time').textContent = time
+  $('clockTime').textContent = iso.slice(11, 19)
+  $('date').textContent = new Date(
+    iso.slice(0, 10) + 'T12:00:00',
+  ).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'long',
+    day: 'numeric',
+  })
+  $('zone').textContent = 'Pi local time · UTC' + (offset === 'Z' ? '' : offset)
+  const busy = s.playing || s.pending
+  $('mode').textContent = s.playing
+    ? 'Now playing'
+    : s.lights
+      ? s.hold
+        ? 'Scene held'
+        : 'Now showing'
+      : 'Quiet hours'
+  $('current').textContent = s.playing
+    ? kind(s.playing)
+    : s.lights
+      ? s.effects.find((e) => e.id === s.effect)?.name
+      : 'Lights off'
+  $('detail').textContent = s.playing
+    ? s.playing.kind === 'temple'
+      ? 'Violet wave'
+      : s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's')
+    : !s.lights
+      ? 'Back at 6:00 AM'
+      : !s.hold
+        ? 'Shuffle · 8 scenes'
+        : s.until_ms
+          ? Math.ceil((s.until_ms - s.now_ms) / 60000) + ' min remaining'
+          : 'Until changed'
+  $('shuffle').setAttribute('aria-pressed', !s.hold)
+  $$('.tile').forEach((b) =>
+    b.setAttribute('aria-pressed', b.dataset.effect === (s.hold || s.effect)),
+  )
+  // Show the Pi's wall time even when the client is in another time zone.
+  const next = new Date(
+    s.next.strike_ms + (Date.parse(iso.slice(0, 19) + 'Z') - Date.parse(iso)),
+  )
+  $('nextTime').textContent = busy
+    ? ''
+    : clockText(
+        next.getUTCHours(),
+        String(next.getUTCMinutes()).padStart(2, '0'),
+      )
+  $('nextName').textContent = s.pending
+    ? `${kind(s.pending)} in ${Math.max(0, Math.ceil((s.pending.start_ms - s.now_ms) / 1000))}s`
+    : s.playing
+      ? `${s.playing.source === 'manual' ? 'Manual' : 'Scheduled'} performance`
+      : 'Next · ' + kind(s.next)
+  $('stop').hidden = !busy
+  $$('[data-kind]').forEach((b) => (b.disabled = !!busy))
+  $$('#keys button').forEach((b) => (b.disabled = !!s.playing))
+}
+function connect() {
+  source?.close()
+  source = new EventSource(api + 'events?pixels=1')
+  source.addEventListener('state', (e) => update(JSON.parse(e.data)))
+  source.addEventListener('pixels', (e) =>
+    drawLights(
+      Uint8Array.from(atob(JSON.parse(e.data)), (ch) => ch.charCodeAt(0)),
+      state?.lights,
+    ),
+  )
+  source.addEventListener('strike', (e) => {
+    const b = [...$$('#keys button')].find(
+      (b) => b.dataset.note === JSON.parse(e.data).note,
+    )
+    if (b) flash(b)
+  })
+  source.onerror = () => connection(false)
+}
+function flash(b) {
+  b.classList.add('down')
+  clearTimeout(b.timer)
+  b.timer = setTimeout(() => b.classList.remove('down'), 180)
+}
+$$('[data-tab]').forEach(
+  (b) =>
+    (b.onclick = () =>
+      $$('[data-tab]').forEach((x) => {
+        x.setAttribute('aria-pressed', x === b)
+        $(x.dataset.tab).hidden = x !== b
+      })),
+)
+$('shuffle').onclick = () => send('effect', { effect: 'shuffle' })
+$('stop').onclick = () => send('stop')
+$('velocity').oninput = () => ($('value').textContent = $('velocity').value)
+for (let i = 1; i <= 12; i++)
+  $('count').add(new Option(`${i} strike${i === 1 ? '' : 's'}`, i))
+$$('[data-kind]').forEach(
+  (b) =>
+    (b.onclick = () =>
+      send('play', {
+        kind: b.dataset.kind,
+        count: b.dataset.kind === 'hourly' ? +$('count').value : 1,
+        delay_ms: $('lead').checked ? 60000 : 0,
+      })),
+)
+$('signal').onclick = async () => {
+  if (!state || !$('signalTime').value) {
+    toast('Choose a time first')
+    return
+  }
+  const local_time =
+    state.local_time.slice(0, 11) +
+    $('signalTime').value.slice(0, 5) +
+    ':00' +
+    state.local_time.slice(19)
+  if (await send('signal', { local_time })) toast('Time signal broadcast')
+}
+;['B3', 'E4', 'F#4', 'G#4'].forEach((note, i) => {
+  const b = document.createElement('button')
+  b.dataset.note = note
+  b.style.setProperty('--tint', ['#946039', '#456e65', '#365580', '#684782'][i])
+  b.textContent = note.replace('#', '♯')
+  const strike = () => {
+    flash(b)
+    send('strike', { note, velocity: +$('velocity').value })
+  }
+  b.onpointerdown = (e) => {
+    if (e.button === 0 && !b.disabled) {
+      e.preventDefault()
+      strike()
+    }
+  }
+  b.onclick = (e) => {
+    if (e.detail === 0) strike()
+  }
+  b.oncontextmenu = (e) => e.preventDefault()
+  $('keys').append(b)
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    source.close()
+    connection(false)
+  } else connect()
+})
+connect()

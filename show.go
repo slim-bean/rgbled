@@ -1,0 +1,409 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	led "github.com/aggronerd/rpio-apa102"
+	"rgbled/pkg/pattern"
+)
+
+var ids = map[string]string{"Northern Lights": "aurora", "First Snow": "snow", "Peppermint": "peppermint", "Hearth": "hearth", "Starburst": "starburst", "Fireflies": "fireflies", "Solstice": "solstice", "Stained Glass": "glass"}
+
+func planned(target time.Time) *performance {
+	kind, lead, count := "hourly", bellLead, bellCount(target)
+	if target.Minute() == 30 {
+		kind, lead, count = "temple", templeLead, 1
+	}
+	return &performance{kind, count, target.Add(-lead).UnixMilli(), target.UnixMilli(), "schedule"}
+}
+
+// Publish absolute times far enough ahead for Pixel64 to stage its BLE upload.
+func upcoming(now time.Time) (next, hour *performance) {
+	target := bellNext(now).Add(-30 * time.Minute)
+	for ; hour == nil; target = target.Add(30 * time.Minute) {
+		minutes := target.Hour()*60 + target.Minute()
+		if minutes < 420 || minutes > 1320 {
+			continue
+		}
+		p := planned(target)
+		if p.Start <= now.UnixMilli() {
+			continue
+		}
+		if next == nil {
+			next = p
+		}
+		if p.Kind == "hourly" {
+			hour = p
+		}
+	}
+	return
+}
+
+type output struct {
+	write   func([]led.LED)
+	star    func(bool)
+	newYear func([]led.LED)
+}
+type show struct {
+	state
+	*remote
+	out                                 output
+	clock                               TreeBells
+	sim                                 bool
+	scenes                              map[string]pattern.Scene
+	rot                                 *rotation
+	pixels                              []led.LED
+	began, lastPreview, news, scheduled time.Time
+	dark                                bool
+	afterparty                          int // original 100 scenes after the New Year's countdown
+	hits                                chan hit
+	bank                                samples
+	flashes                             [4]time.Time
+	strength                            [4]int
+	done                                chan error
+	cancel                              context.CancelFunc
+	keyMode                             bool
+	cues                                []BellCue
+}
+
+func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
+	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
+	for _, p := range s.rot.items {
+		scene := p.(pattern.Scene)
+		name := scene.Name()
+		id := ids[name]
+		s.scenes[id] = scene
+		s.Effects = append(s.Effects, effectInfo{id, name})
+	}
+	return s
+}
+func (s *show) announce(now time.Time) {
+	s.Now = now.UnixMilli()
+	s.Local = now.Format(time.RFC3339)
+	s.Next, s.Hour = upcoming(now)
+	s.news = now
+	s.publish("state", s.state)
+}
+func (s *show) finish(err error) {
+	s.cancel()
+	s.done = nil
+	s.keyMode = false
+	s.Playing = nil
+	s.cues = nil
+	if err != nil {
+		s.Error = err.Error()
+		log.Print(err)
+	}
+	s.news = time.Time{}
+}
+func (s *show) stop() {
+	if s.done != nil {
+		s.cancel()
+		<-s.done
+		s.finish(nil)
+	}
+	s.flashes = [4]time.Time{}
+	s.Pending = nil
+}
+func (s *show) start(p *performance) {
+	s.stop()
+	s.Playing = p
+	s.Error = ""
+	start := time.UnixMilli(p.Start)
+	if p.Kind == "hourly" {
+		s.cues = bellPlan(start, p.Count)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.cancel = cancel
+	done := make(chan error, 1)
+	s.done = done
+	go func() {
+		if s.sim {
+			duration := 31 * time.Second
+			if p.Kind == "hourly" {
+				duration = 34*time.Second + time.Duration(p.Count-1)*bellGap
+			}
+			select {
+			case <-time.After(duration):
+			case <-ctx.Done():
+			}
+			done <- nil
+		} else if p.Kind == "temple" {
+			done <- s.clock.playTemple(ctx)
+		} else {
+			done <- s.clock.Play(ctx, p.Count)
+		}
+	}()
+}
+func (s *show) strike(h hit, now time.Time) int {
+	if now.Sub(s.flashes[h.pad]) < 25*time.Millisecond {
+		return 429
+	}
+	if !s.keyMode {
+		ctx, cancel := context.WithCancel(context.Background())
+		s.cancel = cancel
+		s.keyMode = true
+		s.Error = ""
+		done, hits := make(chan error, 1), make(chan hit, 8)
+		s.hits = hits
+		s.done = done
+		go func() { done <- playKeys(ctx, s.clock.Device, &s.bank, hits, s.sim) }()
+	}
+	select {
+	case s.hits <- h:
+	default:
+		return 429
+	}
+	s.flashes[h.pad] = now
+	s.strength[h.pad] = h.velocity
+	return 202
+}
+func (s *show) handle(a action, now time.Time) int {
+	switch a.Op {
+	case "effect":
+		if a.Seconds < 0 || a.Seconds > 86400 {
+			return 400
+		}
+		if a.Effect == "shuffle" {
+			s.Hold = ""
+		} else if s.scenes[a.Effect] != nil {
+			s.Hold = a.Effect
+		} else {
+			return 400
+		}
+		s.Until = 0
+		if s.Hold != "" && a.Seconds > 0 {
+			s.Until = now.Add(time.Duration(a.Seconds) * time.Second).UnixMilli()
+		}
+		s.choose(now)
+	case "play":
+		if !s.sim && s.clock.WavDir == "" {
+			return 503
+		}
+		if a.Delay < 0 || a.Delay > 120000 {
+			return 400
+		}
+		lead := bellLead
+		switch a.Kind {
+		case "temple":
+			lead = templeLead
+			a.Count = 1
+		case "hourly":
+			if a.Count < 1 || a.Count > 12 {
+				return 400
+			}
+		default:
+			return 400
+		}
+		if s.Playing != nil || s.Pending != nil {
+			return 409
+		}
+		start := now.Add(time.Duration(a.Delay)*time.Millisecond + s.clock.Delay)
+		next, _ := upcoming(now)
+		if start.UnixMilli()+1000 >= next.Start {
+			return 409
+		}
+		s.Pending = &performance{a.Kind, a.Count, start.UnixMilli(), start.Add(lead).UnixMilli(), "manual"}
+	case "stop":
+		s.stop()
+		s.Error = ""
+	case "strike":
+		i := band(a.Note)
+		v := 96
+		if a.Velocity != nil {
+			v = *a.Velocity
+		}
+		if i < 0 || v < 1 || v > 127 {
+			return 400
+		}
+		if s.Playing != nil {
+			return 409
+		}
+		if status := s.strike(hit{i, v}, now); status != 202 {
+			return status
+		}
+		s.publish("strike", map[string]any{"note": a.Note, "velocity": v, "at_ms": now.UnixMilli()})
+	case "signal":
+		local, err := time.Parse(time.RFC3339, a.Local)
+		if err != nil {
+			return 400
+		}
+		s.publish("signal", map[string]any{"local_time": local.Format(time.RFC3339), "at_ms": now.UnixMilli()})
+	default:
+		return 404
+	}
+	return 202
+}
+func (s *show) choose(now time.Time) {
+	s.Effect = s.Hold
+	if s.Effect == "" {
+		s.Effect = ids[s.rot.next().(pattern.Scene).Name()]
+	}
+	s.began = now
+	s.news = time.Time{}
+}
+func (s *show) advance(now time.Time) {
+	if s.Until > 0 && now.UnixMilli() >= s.Until {
+		s.Hold = ""
+		s.Until = 0
+		s.choose(now)
+	}
+	if s.Effect == "" || now.Sub(s.began) >= s.scenes[s.Effect].Duration() {
+		if s.afterparty > 0 {
+			s.afterparty--
+		}
+		s.choose(now)
+	}
+	if target, due := chimeDue(now, s.scheduled, s.clock.Delay); due && (s.clock.WavDir != "" || s.sim) {
+		s.scheduled = target
+		s.start(planned(target))
+		s.news = time.Time{}
+	} else if s.Pending != nil && now.Add(s.clock.Delay).UnixMilli() >= s.Pending.Start {
+		s.start(s.Pending)
+		s.news = time.Time{}
+	}
+}
+func (s *show) draw(now time.Time) {
+	lights := now.Hour() >= 6 || s.afterparty > 0
+	if lights != s.Lights {
+		s.out.star(lights)
+		s.Lights = lights
+		s.news = time.Time{}
+	}
+	if s.Playing != nil {
+		if s.Playing.Kind == "temple" {
+			t := now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds()
+			if t < 0 {
+				return
+			}
+			templeFrame(s.pixels, t)
+		} else {
+			if len(s.cues) == 0 || now.Before(s.cues[0].At) {
+				return
+			}
+			for len(s.cues) > 1 && !now.Before(s.cues[1].At) {
+				s.cues = s.cues[1:]
+			}
+			hourFrame(s.pixels, s.cues[0], now)
+		}
+	} else {
+		if lights {
+			s.scenes[s.Effect].Frame(s.pixels, now.Sub(s.began))
+		} else {
+			clear(s.pixels)
+		}
+		for i, at := range s.flashes {
+			t := now.Sub(at).Seconds()
+			if t < 0 || t > 1 {
+				continue
+			}
+			v := float64(s.strength[i]) / 127 * (1 - t) * (1 - t)
+			for j := i * len(s.pixels) / 4; j < (i+1)*len(s.pixels)/4; j++ {
+				p := &s.pixels[j]
+				p.Red = max(p.Red, byte(255*v))
+				p.Green = max(p.Green, byte(164*v))
+				p.Blue = max(p.Blue, byte(48*v))
+				p.Brightness = 12
+			}
+		}
+	}
+	dark := !lights && s.Playing == nil
+	if dark {
+		for _, at := range s.flashes {
+			if now.Sub(at) < time.Second {
+				dark = false
+				break
+			}
+		}
+	}
+	if !dark || !s.dark {
+		s.out.write(s.pixels)
+	}
+	s.dark = dark
+	if now.Sub(s.lastPreview) >= 120*time.Millisecond && s.watching() {
+		s.lastPreview = now
+		buf := make([]byte, 0, 3*len(s.pixels))
+		for _, p := range s.pixels {
+			buf = append(buf, p.Red, p.Green, p.Blue)
+		}
+		s.publish("pixels", buf)
+	}
+}
+func (s *show) run(ctx context.Context) {
+	defer s.stop()
+	tick := time.NewTicker(time.Second / 30)
+	defer tick.Stop()
+	year := 0
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case q := <-s.commands:
+			if q.ctx.Err() != nil {
+				continue
+			}
+			now := time.Now()
+			s.advance(now)
+			status := s.handle(q.action, now)
+			q.reply <- status
+			if status == 202 {
+				s.advance(now)
+				s.announce(now)
+			}
+		case err := <-s.done:
+			s.finish(err)
+		case <-tick.C:
+			now := time.Now()
+			if now.Month() == 12 && now.Day() == 31 && now.Hour() == 23 && now.Minute() == 59 && now.Second() >= 50 && now.Year() != year {
+				year = now.Year()
+				s.stop()
+				s.out.newYear(s.pixels)
+				s.afterparty = 100
+				s.choose(time.Now())
+				continue
+			}
+			s.advance(now)
+			s.draw(now)
+			if now.Sub(s.news) >= time.Second || now.Before(s.news) {
+				s.announce(now)
+			}
+		}
+	}
+}
+
+func configuredClock() TreeBells {
+	delay, _ := time.ParseDuration(os.Getenv("RGBLED_DELAY"))
+	if delay < 0 || delay > time.Second {
+		delay = 0
+	}
+	return TreeBells{WavDir: os.Getenv("RGBLED_WAV"), Device: os.Getenv("RGBLED_PCM"), Delay: delay}
+}
+func (s *show) preview(ctx context.Context, kind string) {
+	start := time.Now().Add(s.clock.Delay)
+	p := &performance{Kind: kind, Count: 3, Start: start.UnixMilli(), Strike: start.Add(bellLead).UnixMilli()}
+	if kind == "temple" {
+		p.Strike = start.Add(templeLead).UnixMilli()
+	}
+	s.start(p)
+	defer s.stop()
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	s.Lights = time.Now().Hour() >= 6
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case err := <-s.done:
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+			return
+		case now := <-tick.C:
+			s.draw(now)
+		}
+	}
+}

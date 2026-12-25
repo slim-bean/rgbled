@@ -2,6 +2,21 @@
 
 A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around the tree trunk, a relay for the star, and optional hourly Westminster chimes and a half-hour temple bell.
 
+## Evergreen · phone remote
+
+Open `http://rgbled.edjusted.com:8080/` on home Wi-Fi. Use username `tree` and the password from `ssh pi@rgbled.edjusted.com 'cat ~/.config/rgbled/key'`. The picture is driven by live RGB frames, not a camera. Tap a tile after choosing a hold duration; **Shuffle** releases it. **Bells** has four touch pads, velocity, manual performances and an optional 60-second lead for listeners. **Clock** broadcasts a time of day without changing the system clock. All tabs control the same tree.
+
+For physical button and Pixel64 integrations see the [v1 wire protocol](docs/control-api.md). The event stream is a publisher, not a BLE driver. Pixel64 must subscribe to react to manual signals. Scheduled chimes take priority over live play; the New Year's countdown owns the display exclusively during its finale. The single-note sample is the first E4 from the supplied `wav/03.wav`, pitched into a four-note bank at startup. Those live notes use only the main speaker.
+
+Local development, no hardware, sound or LAN access required (Go 1.22+):
+
+```sh
+RGBLED_SIMULATE=1 RGBLED_HTTP=127.0.0.1:8080 go run .
+# Open http://127.0.0.1:8080/ and use the local API.
+```
+
+HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR, DNS name and key path). On the Pi as `pi`, create the key once: `mkdir -p ~/.config/rgbled; (umask 077; openssl rand -hex 8 > ~/.config/rgbled/key)`. Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward; credentials travel over plain HTTP.
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.
@@ -19,7 +34,7 @@ Only the eight spiral scenes are in the rotation. Each plays once per 100-second
 | Solstice | Blue and gold comets crossing with a violet ripple |
 | Stained Glass | Jewel tones with moving white glints |
 
-To add a scene, register it in `pkg/pattern/spiral.go`. The painter takes a position along the wire (0 to 1) and elapsed seconds, and returns RGB intensities (0 to 1). The shared renderer handles fades, 30 fps pacing and chime interruptions. Run `go test ./...` and `go test -bench=Spiral -benchmem ./pkg/pattern` to check the changes.
+To add a scene, register it in `pkg/pattern/spiral.go` and add its API ID in `show.go` and colors in `web/art.js`. The painter takes a position along the wire (0 to 1) and elapsed seconds, and returns RGB intensities (0 to 1). The shared show loop handles 30 fps pacing and chime interruptions. Run `go test ./...` and `go test -bench=Spiral -benchmem ./pkg/pattern` to check the changes.
 
 ## Build for Raspberry Pi Zero
 

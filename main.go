@@ -2,104 +2,64 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 	"math/rand"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	rpioapa102 "github.com/aggronerd/rpio-apa102"
+	led "github.com/aggronerd/rpio-apa102"
 	"github.com/stianeikeland/go-rpio/v4"
-
 	"rgbled/pkg/pattern"
 )
 
 const ledCount = 180
 
-var (
-	random = rand.New(rand.NewSource(time.Now().UnixNano()))
-)
+var random = rand.New(rand.NewSource(time.Now().UnixNano()))
 
 func main() {
-	err := rpio.Open()
-	if err != nil {
-		panic(err)
-	}
-	starPin := rpio.Pin(17)
-	starPin.Mode(rpio.Output)
-	mode := os.Getenv("RGBLED_TEST")
-	preview := mode == "once" || mode == "temple"
-	if !preview {
-		starPin.Low()
-	}
-	starOn := false
-
-	controller := rpioapa102.NewLEDController(rpio.Spi0)
-
-	rgbLEDs := make([]rpioapa102.LED, ledCount)
-
-	// catch signals and terminate the app
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
 	defer cancel()
-	sigc := make(chan os.Signal, 1)
-	signal.Notify(sigc,
-		syscall.SIGHUP,
-		syscall.SIGINT,
-		syscall.SIGTERM,
-		syscall.SIGQUIT)
-
-	// monitor for signals in the background
-	go func() {
-		s := <-sigc
-		cancel()
-		//ticker.Stop()
-		fmt.Println("\nreceived signal:", s)
-		//time.Sleep(speed)
-		// turn off the LEDs
-		for i := 0; i < len(rgbLEDs); i++ {
-			rgbLEDs[i] = rpioapa102.LED{1, 1, 1, 0}
+	sim := os.Getenv("RGBLED_SIMULATE") == "1"
+	mode := os.Getenv("RGBLED_TEST")
+	out := output{func([]led.LED) {}, func(bool) {}, func([]led.LED) {}}
+	if !sim {
+		if err := rpio.Open(); err != nil {
+			log.Fatal(err)
 		}
-		controller.Write(rgbLEDs)
-		controller.Finish()
-		time.Sleep(400 * time.Millisecond)
-		os.Exit(0)
-	}()
-
-	setupChimes(ctx, controller, rgbLEDs)
-	if preview {
-		controller.Finish()
+		defer rpio.Close()
+		star := rpio.Pin(17)
+		star.Mode(rpio.Output)
+		if mode != "once" && mode != "temple" {
+			star.Low()
+		}
+		controller := led.NewLEDController(rpio.Spi0)
+		out = output{controller.Write, func(on bool) {
+			if on {
+				star.High()
+			} else {
+				star.Low()
+			}
+		}, func(frame []led.LED) { pattern.NewYear{}.Display(controller, frame) }}
+		defer func() { controller.Write(make([]led.LED, ledCount)); controller.Finish() }()
+	}
+	remote := newRemote()
+	s := newShow(remote, out, configuredClock(), sim)
+	if mode == "once" || mode == "1" {
+		s.preview(ctx, "hourly")
+		if mode == "once" {
+			return
+		}
+		s.Lights = false // reapply the star relay schedule after the test
+	} else if mode == "temple" {
+		s.preview(ctx, "temple")
 		return
 	}
-	nye := pattern.NewYear{}
-	show := newRotation()
-
-	for {
-		if time.Now().Month() == time.December &&
-			time.Now().Day() == 31 &&
-			time.Now().Hour() == 23 &&
-			time.Now().Minute() == 59 &&
-			time.Now().Second() > 49 {
-			nye.Display(controller, rgbLEDs)
-			for i := 0; i < 100; i++ {
-				show.next().Display(controller, rgbLEDs)
-			}
-		} else if time.Now().Hour() > 5 {
-			if !starOn {
-				starPin.High()
-				starOn = true
-			}
-			show.next().Display(controller, rgbLEDs)
-		} else {
-			if starOn {
-				starPin.Low()
-				starOn = false
-			}
-			for i := 0; i < len(rgbLEDs); i++ {
-				rgbLEDs[i] = rpioapa102.LED{0, 0, 0, 0}
-			}
-			controller.Write(rgbLEDs)
-			time.Sleep(10 * time.Second)
+	if addr := os.Getenv("RGBLED_HTTP"); addr != "" {
+		if err := remote.serve(ctx, addr, os.Getenv("RGBLED_LAN"), os.Getenv("RGBLED_HOST")); err != nil {
+			log.Printf("remote unavailable: %v", err)
 		}
 	}
+	s.run(ctx)
 }

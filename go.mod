@@ -1,6 +1,6 @@
 module rgbled
 
-go 1.15
+go 1.22
 
 require (
 	github.com/aggronerd/rpio-apa102 v0.0.2
