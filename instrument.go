@@ -96,6 +96,7 @@ type voice struct {
 	pcm      []int16
 	velocity int
 	stereo   bool
+	horn     bool
 }
 type mixer struct {
 	voices [4]voice
@@ -103,7 +104,17 @@ type mixer struct {
 }
 
 func (m *mixer) add(bank *samples, h hit) {
-	m.voices[m.next] = voice{bank[h.pad], h.velocity, h.pad == tollPad}
+	// Restart the horn on tap. Fade any previous blast over 5 ms so rapid
+	// stabs don't stack the long recorded tail or click at the cut.
+	if h.pad == airhornPad {
+		for i := range m.voices {
+			v := &m.voices[i]
+			if v.horn && len(v.pcm) > 240 {
+				v.pcm = v.pcm[:240]
+			}
+		}
+	}
+	m.voices[m.next] = voice{pcm: bank[h.pad], velocity: h.velocity, stereo: h.pad == tollPad, horn: h.pad == airhornPad}
 	m.next = (m.next + 1) % len(m.voices)
 }
 func (m *mixer) mix(block []byte) bool {
@@ -121,7 +132,11 @@ func (m *mixer) mix(block []byte) bool {
 				sub += int(v.pcm[0]) * v.velocity / 127
 				v.pcm = v.pcm[1:]
 			}
-			total += int(v.pcm[0]) * v.velocity / 127
+			sample := int(v.pcm[0]) * v.velocity / 127
+			if v.horn && len(v.pcm) <= 240 {
+				sample = sample * (len(v.pcm) - 1) / 240
+			}
+			total += sample
 			v.pcm = v.pcm[1:]
 		}
 		// Bound repeated strikes independently on the sub and speaker.

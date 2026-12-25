@@ -3,9 +3,51 @@ package main
 import (
 	"encoding/binary"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestRecordedAirhorn(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "airhorn.s16le")
+	data := make([]byte, 9600)
+	for i := 0; i < len(data); i += 2 {
+		binary.LittleEndian.PutUint16(data[i:], 1500)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	pcm, err := loadAirhorn(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := simulation()
+	s.bank[airhornPad] = pcm
+	recordedHornWave(s.pixels, pcm, 0, 127)
+	if s.pixels[45].Red == 0 {
+		t.Fatal("no sweep")
+	}
+	var m mixer
+	for i := 0; i < 2; i++ {
+		m.add(&s.bank, hit{airhornPad, 127})
+	}
+	buf := make([]byte, 1920)
+	m.mix(buf)
+	for i := 240 * 4; i < len(buf); i += 4 {
+		if binary.LittleEndian.Uint16(buf[i:]) != 0 || binary.LittleEndian.Uint16(buf[i+2:]) != 1500 {
+			t.Fatal("stacked or misrouted horn")
+		}
+	}
+	binary.LittleEndian.PutUint16(data, 6500)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadAirhorn(dir); err == nil {
+		t.Fatal("accepted excessive peak")
+	}
+}
 
 func TestAirhornPad(t *testing.T) {
 	s := simulation()

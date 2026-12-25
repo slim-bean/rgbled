@@ -50,6 +50,7 @@ type output struct {
 	newYear func([]led.LED)
 }
 type show struct {
+	recordedHorn bool
 	state
 	*remote
 	out                                 output
@@ -75,6 +76,13 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
 	if clock.WavDir != "" && !sim {
 		var err error
+		if horn, e := loadAirhorn(clock.WavDir); e == nil {
+			s.bank[airhornPad] = horn
+			s.recordedHorn = true
+			log.Printf("Loaded recorded DJ airhorn (%d frames)", len(horn))
+		} else if !os.IsNotExist(e) {
+			log.Printf("Falling back to synthesized horn: %v", e)
+		}
 		s.bank[tollPad], err = loadToll(clock.WavDir)
 		if err != nil {
 			log.Printf("hour toll pad unavailable: %v", err)
@@ -318,7 +326,12 @@ func (s *show) draw(now time.Time) {
 				p.Brightness = 12
 			}
 		}
-		airhornWave(s.pixels, now.Sub(s.flashes[airhornPad]).Seconds(), s.strength[airhornPad])
+		age := now.Sub(s.flashes[airhornPad]).Seconds()
+		if s.recordedHorn {
+			recordedHornWave(s.pixels, s.bank[airhornPad], age, s.strength[airhornPad])
+		} else {
+			airhornWave(s.pixels, age, s.strength[airhornPad])
+		}
 		for i, at := range s.flashes[:tollPad] {
 			t := now.Sub(at).Seconds()
 			if t < 0 || t > 1 {
@@ -336,8 +349,8 @@ func (s *show) draw(now time.Time) {
 	}
 	dark := !lights && s.Playing == nil
 	if dark {
-		for _, at := range s.flashes {
-			if now.Sub(at) < 6*time.Second {
+		for i, at := range s.flashes {
+			if now.Sub(at) < 6*time.Second || (i == airhornPad && s.recordedHorn && now.Sub(at) < 10*time.Second) {
 				dark = false
 				break
 			}

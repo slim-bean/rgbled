@@ -14,7 +14,7 @@ func TestSilentALSA(t *testing.T) {
 	if dir == "" {
 		t.Skip("set RGBLED_CHECK_WAV to the rendered directory on an ALSA host")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	clock := TreeBells{Device: "null", WavDir: dir}
 	if err := clock.Play(ctx, 3); err != nil {
@@ -29,6 +29,11 @@ func TestSilentALSA(t *testing.T) {
 		t.Fatal(err)
 	}
 	bank[tollPad] = toll
+	if horn, err := loadAirhorn(dir); err == nil {
+		bank[airhornPad] = horn
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	hits := make(chan hit, 4)
 	done := make(chan error, 1)
 	go func() { done <- playKeys(ctx, "null", &bank, hits, false) }()
@@ -38,7 +43,7 @@ func TestSilentALSA(t *testing.T) {
 	}
 	hits <- hit{airhornPad, 96}
 	// Include a second press after the four-second stream idle timeout.
-	time.Sleep(6500 * time.Millisecond)
+	time.Sleep(time.Duration(len(bank[airhornPad]))*time.Second/48000 + 4500*time.Millisecond)
 	hits <- hit{tollPad, 110}
 	time.Sleep(250 * time.Millisecond)
 	select {

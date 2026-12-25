@@ -1,10 +1,63 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 
 	led "github.com/aggronerd/rpio-apa102"
 )
+
+// A local recording overrides the synthesized fallback. Decode on the host
+// with prepare_airhorn.py so tapping a pad never starts a decoder on the Pi.
+func loadAirhorn(dir string) ([]int16, error) {
+	f, err := os.Open(filepath.Join(dir, "airhorn.s16le"))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() || st.Size() < 9600 || st.Size() > 48000*2*10 || st.Size()%2 != 0 {
+		return nil, fmt.Errorf("invalid airhorn length")
+	}
+	pcm := make([]int16, st.Size()/2)
+	if err = binary.Read(f, binary.LittleEndian, pcm); err != nil {
+		return nil, err
+	}
+	for _, v := range pcm {
+		if v < -5800 || v > 5800 {
+			return nil, fmt.Errorf("uncalibrated airhorn; run prepare_airhorn.py")
+		}
+	}
+	return pcm, nil
+}
+
+// A recording can have any rhythm. Follow its local energy, including echoes,
+// rather than imposing the three fixed attacks of the synthesized effect.
+func recordedHornWave(frame []led.LED, pcm []int16, age float64, velocity int) {
+	if age < 0 || age >= float64(len(pcm))/48000 {
+		return
+	}
+	i := int(age * 48000)
+	window := pcm[i:min(i+1440, len(pcm))]
+	var energy float64
+	for _, v := range window {
+		energy += float64(v) * float64(v)
+	}
+	level := min(1, math.Sqrt(energy/1440)/1700) * float64(velocity) / 127
+	for j := range frame {
+		x := float64(j) / float64(len(frame))
+		phase := x*2 - age*2.3
+		phase -= math.Floor(phase)
+		d := (phase - .5) / .4
+		tintHorn(&frame[j], d, level)
+	}
+}
 
 // Milliseconds. The LEDs and the sampler share the same three attacks.
 var blasts = [...]struct{ start, length int }{{0, 170}, {260, 170}, {520, 850}}
@@ -75,15 +128,18 @@ func airhornWave(frame []led.LED, age float64, velocity int) {
 		for i := range frame {
 			x := (float64(i) + .5) / float64(len(frame))
 			d := (1.48*t - .24 - x) / .24
-			if math.Abs(d) >= 1 {
-				continue
-			}
-			v := (1 - d*d) * float64(velocity) / 127
-			p := &frame[i]
-			p.Red = byte(255*v + float64(p.Red)*(1-v))
-			p.Green = byte((60-55*d)*v + float64(p.Green)*(1-v))
-			p.Blue = byte((95+95*d)*v + float64(p.Blue)*(1-v))
-			p.Brightness = 12
+			tintHorn(&frame[i], d, float64(velocity)/127)
 		}
 	}
+}
+
+func tintHorn(p *led.LED, d, level float64) {
+	if math.Abs(d) >= 1 {
+		return
+	}
+	v := (1 - d*d) * level
+	p.Red = byte(255*v + float64(p.Red)*(1-v))
+	p.Green = byte((60-55*d)*v + float64(p.Green)*(1-v))
+	p.Blue = byte((95+95*d)*v + float64(p.Blue)*(1-v))
+	p.Brightness = 12
 }
