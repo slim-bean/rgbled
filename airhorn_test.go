@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 	"time"
 )
@@ -20,13 +21,20 @@ func TestAirhornPad(t *testing.T) {
 	if !m.mix(buf) {
 		t.Fatal("missing sample")
 	}
+	var energy float64
 	for i := 0; i < len(buf); i += 4 {
 		if binary.LittleEndian.Uint16(buf[i:]) != 0 {
 			t.Fatal("airhorn leaked to sub")
 		}
-		if n := int16(binary.LittleEndian.Uint16(buf[i+2:])); n < -2000 || n > 2000 {
+		n := float64(int16(binary.LittleEndian.Uint16(buf[i+2:])))
+		energy += n * n
+		if math.Abs(n) > 4500 {
 			t.Fatal("airhorn peak", n)
 		}
+	}
+	// The original two-second sample measured 684 RMS at full velocity.
+	if rms := math.Sqrt(energy / float64(len(buf)/4)); rms < 1300 || rms > 1500 {
+		t.Fatalf("airhorn level: %.1f RMS", rms)
 	}
 	for _, ms := range []int{90, 350, 1000} {
 		s.draw(now.Add(time.Duration(ms) * time.Millisecond))
