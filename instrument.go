@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 )
 
@@ -17,7 +18,10 @@ import (
 //
 //go:embed assets/e4.s16le
 var e4 []byte
-var noteNames = [...]string{"B3", "E4", "F#4", "G#4"}
+
+const tollPad = 4
+
+var noteNames = [...]string{"B3", "E4", "F#4", "G#4", "TOLL"}
 
 func band(note string) int {
 	for i, n := range noteNames {
@@ -28,7 +32,41 @@ func band(note string) int {
 	return -1
 }
 
-type samples [4][]int16
+type samples [len(noteNames)][]int16
+
+// Use the deployed mix, not the unattenuated master. prepare_audio.py writes
+// canonical PCM WAVs with a 44-byte header. The one o'clock tail contains
+// just one toll and its natural decay. Keep both channels interleaved.
+func loadToll(dir string) ([]int16, error) {
+	f, err := os.Open(filepath.Join(dir, "01.wav"))
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	const intro = 20 * 48000 * 4
+	const tail = 14 * 48000 * 4
+	var header [44]byte
+	if _, err := io.ReadFull(f, header[:]); err != nil {
+		return nil, err
+	}
+	le := binary.LittleEndian
+	if string(header[:4]) != "RIFF" || string(header[8:16]) != "WAVEfmt " || le.Uint16(header[20:]) != 1 || le.Uint16(header[22:]) != 2 || le.Uint32(header[24:]) != 48000 || le.Uint16(header[34:]) != 16 || string(header[36:40]) != "data" || le.Uint32(header[40:]) != intro+tail {
+		return nil, fmt.Errorf("expected rendered 34s stereo 48 kHz 16-bit 01.wav")
+	}
+	if _, err = f.Seek(int64(len(header)+intro), io.SeekStart); err != nil {
+		return nil, err
+	}
+	pcm := make([]int16, tail/2)
+	if err = binary.Read(f, le, pcm); err != nil {
+		return nil, err
+	}
+	for i := 0; i < len(pcm); i += 2 {
+		if pcm[i] < -226 || pcm[i] > 226 || pcm[i+1] < -6000 || pcm[i+1] > 6000 {
+			return nil, fmt.Errorf("01.wav exceeds calibrated levels; check channel order and gain")
+		}
+	}
+	return pcm, nil
+}
 
 func makeSamples() (bank samples) {
 	gain := math.Pow(10, -12.0/20)
@@ -53,6 +91,7 @@ type hit struct{ pad, velocity int }
 type voice struct {
 	pcm      []int16
 	velocity int
+	stereo   bool
 }
 type mixer struct {
 	voices [4]voice
@@ -60,24 +99,29 @@ type mixer struct {
 }
 
 func (m *mixer) add(bank *samples, h hit) {
-	m.voices[m.next] = voice{bank[h.pad], h.velocity}
+	m.voices[m.next] = voice{bank[h.pad], h.velocity, h.pad == tollPad}
 	m.next = (m.next + 1) % len(m.voices)
 }
 func (m *mixer) mix(block []byte) bool {
 	clear(block)
 	active := false
 	for i := 0; i < len(block); i += 4 {
-		total := 0
+		total, sub := 0, 0
 		for j := range m.voices {
 			v := &m.voices[j]
 			if len(v.pcm) == 0 {
 				continue
 			}
 			active = true
+			if v.stereo {
+				sub += int(v.pcm[0]) * v.velocity / 127
+				v.pcm = v.pcm[1:]
+			}
 			total += int(v.pcm[0]) * v.velocity / 127
 			v.pcm = v.pcm[1:]
 		}
-		// Leave the left/sub channel silent. Limit overlapping attacks.
+		// Bound repeated strikes independently on the sub and speaker.
+		binary.LittleEndian.PutUint16(block[i:], uint16(int16(max(-226, min(226, sub)))))
 		binary.LittleEndian.PutUint16(block[i+2:], uint16(int16(max(-6000, min(6000, total)))))
 	}
 	return active

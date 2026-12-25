@@ -67,7 +67,7 @@ def listen():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['listen', 'B3', 'E4', 'F#4', 'G#4'])
+    parser.add_argument('action', choices=['listen', 'B3', 'E4', 'F#4', 'G#4', 'TOLL'])
     parser.add_argument('--velocity', type=int, default=96)
     args = parser.parse_args()
     if args.action == 'listen':

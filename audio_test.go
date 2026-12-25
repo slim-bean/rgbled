@@ -24,16 +24,21 @@ func TestSilentALSA(t *testing.T) {
 		t.Fatal(err)
 	}
 	bank := makeSamples()
+	toll, err := loadToll(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bank[tollPad] = toll
 	hits := make(chan hit, 4)
 	done := make(chan error, 1)
 	go func() { done <- playKeys(ctx, "null", &bank, hits, false) }()
-	for pad := range bank {
+	for pad := range bank[:tollPad] {
 		hits <- hit{pad, 90}
 		time.Sleep(80 * time.Millisecond)
 	}
 	// Include a second press after the four-second stream idle timeout.
 	time.Sleep(5500 * time.Millisecond)
-	hits <- hit{0, 110}
+	hits <- hit{tollPad, 110}
 	time.Sleep(250 * time.Millisecond)
 	select {
 	case err := <-done:

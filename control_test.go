@@ -65,7 +65,7 @@ func TestKeys(t *testing.T) {
 	bank := makeSamples()
 	var m mixer
 	var block [1920]byte
-	for i := range bank {
+	for i := range bank[:tollPad] {
 		m.add(&bank, hit{i, 127})
 	}
 	if !m.mix(block[:]) {

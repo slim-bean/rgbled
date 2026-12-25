@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"time"
 
@@ -62,8 +63,8 @@ type show struct {
 	afterparty                          int // original 100 scenes after the New Year's countdown
 	hits                                chan hit
 	bank                                samples
-	flashes                             [4]time.Time
-	strength                            [4]int
+	flashes                             [len(noteNames)]time.Time
+	strength                            [len(noteNames)]int
 	done                                chan error
 	cancel                              context.CancelFunc
 	keyMode                             bool
@@ -72,6 +73,13 @@ type show struct {
 
 func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
+	if clock.WavDir != "" && !sim {
+		var err error
+		s.bank[tollPad], err = loadToll(clock.WavDir)
+		if err != nil {
+			log.Printf("hour toll pad unavailable: %v", err)
+		}
+	}
 	for _, p := range s.rot.items {
 		scene := p.(pattern.Scene)
 		name := scene.Name()
@@ -106,7 +114,7 @@ func (s *show) stop() {
 		<-s.done
 		s.finish(nil)
 	}
-	s.flashes = [4]time.Time{}
+	s.flashes = [len(noteNames)]time.Time{}
 	s.Pending = nil
 }
 func (s *show) start(p *performance) {
@@ -140,6 +148,9 @@ func (s *show) start(p *performance) {
 	}()
 }
 func (s *show) strike(h hit, now time.Time) int {
+	if !s.sim && len(s.bank[h.pad]) == 0 {
+		return 503
+	}
 	if now.Sub(s.flashes[h.pad]) < 25*time.Millisecond {
 		return 429
 	}
@@ -296,7 +307,18 @@ func (s *show) draw(now time.Time) {
 		} else {
 			clear(s.pixels)
 		}
-		for i, at := range s.flashes {
+		// The deep pad washes the entire tree gold, then reveals the scene again.
+		if age := now.Sub(s.flashes[tollPad]).Seconds(); age >= 0 && age < 6 {
+			v := float64(s.strength[tollPad]) / 127 * math.Exp(-age/1.35)
+			for i := range s.pixels {
+				p := &s.pixels[i]
+				p.Red = byte(220*v + float64(p.Red)*(1-v))
+				p.Green = byte(124*v + float64(p.Green)*(1-v))
+				p.Blue = byte(32*v + float64(p.Blue)*(1-v))
+				p.Brightness = 12
+			}
+		}
+		for i, at := range s.flashes[:tollPad] {
 			t := now.Sub(at).Seconds()
 			if t < 0 || t > 1 {
 				continue
@@ -314,7 +336,7 @@ func (s *show) draw(now time.Time) {
 	dark := !lights && s.Playing == nil
 	if dark {
 		for _, at := range s.flashes {
-			if now.Sub(at) < time.Second {
+			if now.Sub(at) < 6*time.Second {
 				dark = false
 				break
 			}
