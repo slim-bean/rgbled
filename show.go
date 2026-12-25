@@ -318,6 +318,7 @@ func (s *show) draw(now time.Time) {
 				p.Brightness = 12
 			}
 		}
+		airhornWave(s.pixels, now.Sub(s.flashes[airhornPad]).Seconds(), s.strength[airhornPad])
 		for i, at := range s.flashes[:tollPad] {
 			t := now.Sub(at).Seconds()
 			if t < 0 || t > 1 {

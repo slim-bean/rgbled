@@ -342,14 +342,24 @@ h3 {
   border-color: #ffffff24;
   box-shadow: 0 3px 0 #0005;
 }
-#keys [data-note='TOLL'] {
-  grid-column: 1 / -1;
+#keys [data-note='TOLL'],
+#keys [data-note='AIRHORN'] {
+  grid-column: span 2;
+  padding: 0 4px;
+  white-space: nowrap;
   flex-direction: row;
   height: 56px;
-  font: 600 16px system-ui, sans-serif;
+  font:
+    600 16px system-ui,
+    sans-serif;
   color: #ffe5ac;
   border-color: #91683b;
   background: linear-gradient(110deg, #382817, #684420, #382817);
+}
+#keys [data-note='AIRHORN'] {
+  color: #ffdae3;
+  border-color: #a8445c;
+  background: linear-gradient(110deg, #421c30, #812645, #421c30);
 }
 #keys .down {
   box-shadow: 0 0 14px var(--tint);

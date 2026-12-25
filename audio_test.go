@@ -36,8 +36,9 @@ func TestSilentALSA(t *testing.T) {
 		hits <- hit{pad, 90}
 		time.Sleep(80 * time.Millisecond)
 	}
+	hits <- hit{airhornPad, 96}
 	// Include a second press after the four-second stream idle timeout.
-	time.Sleep(5500 * time.Millisecond)
+	time.Sleep(6500 * time.Millisecond)
 	hits <- hit{tollPad, 110}
 	time.Sleep(250 * time.Millisecond)
 	select {

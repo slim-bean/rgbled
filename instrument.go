@@ -19,9 +19,12 @@ import (
 //go:embed assets/e4.s16le
 var e4 []byte
 
-const tollPad = 4
+const (
+	tollPad    = 4
+	airhornPad = 5
+)
 
-var noteNames = [...]string{"B3", "E4", "F#4", "G#4", "TOLL"}
+var noteNames = [...]string{"B3", "E4", "F#4", "G#4", "TOLL", "AIRHORN"}
 
 func band(note string) int {
 	for i, n := range noteNames {
@@ -69,6 +72,7 @@ func loadToll(dir string) ([]int16, error) {
 }
 
 func makeSamples() (bank samples) {
+	bank[airhornPad] = airhorn()
 	gain := math.Pow(10, -12.0/20)
 	for i, steps := range []int{-5, 0, 2, 4} {
 		rate := math.Exp2(float64(steps) / 12)

@@ -192,15 +192,18 @@ $('signal').onclick = async () => {
     state.local_time.slice(19)
   if (await send('signal', { local_time })) toast('Time signal broadcast')
 }
-;['B3', 'E4', 'F#4', 'G#4', 'TOLL'].forEach((note, i) => {
+;['B3', 'E4', 'F#4', 'G#4', 'TOLL', 'AIRHORN'].forEach((note, i) => {
   const b = document.createElement('button')
   b.dataset.note = note
   b.style.setProperty(
     '--tint',
-    ['#946039', '#456e65', '#365580', '#684782', '#895b23'][i],
+    ['#946039', '#456e65', '#365580', '#684782', '#895b23', '#aa3454'][i],
   )
   if (note === 'TOLL') {
     b.innerHTML = '<svg aria-hidden="true"><use href="#bell"/></svg> Hour toll'
+  } else if (note === 'AIRHORN') {
+    b.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h5l9-5v16l-9-5H2zM5 14l2 7h4l-2-6M20 11h3m-4-5 2-2m-2 12 2 2"/></svg> DJ airhorn'
   } else b.textContent = note.replace('#', '♯')
   const strike = () => {
     flash(b)
