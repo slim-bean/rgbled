@@ -155,8 +155,8 @@ func (s *show) start(p *performance) {
 	go func() {
 		if s.sim {
 			duration := 31 * time.Second
-			if p.Kind == "carol" {
-				duration = carolDuration()
+			if c := choirs[p.Kind]; c != nil {
+				duration = c.duration
 			}
 			if p.Kind == "hourly" {
 				duration = 34*time.Second + time.Duration(p.Count-1)*bellGap
@@ -166,8 +166,8 @@ func (s *show) start(p *performance) {
 			case <-ctx.Done():
 			}
 			done <- nil
-		} else if p.Kind == "carol" {
-			done <- s.clock.playCarol(ctx)
+		} else if c := choirs[p.Kind]; c != nil {
+			done <- s.clock.playChoir(ctx, c)
 		} else if p.Kind == "temple" {
 			done <- s.clock.playTemple(ctx)
 		} else {
@@ -227,14 +227,15 @@ func (s *show) handle(a action, now time.Time) int {
 			return 400
 		}
 		lead := bellLead
-		switch a.Kind {
-		case "carol":
-			lead = time.Duration(carolNotes[0][0]) * time.Millisecond
+		c := choirs[a.Kind]
+		switch {
+		case c != nil:
+			lead = time.Duration(c.notes[0][0]) * time.Millisecond
 			a.Count = 1
-		case "temple":
+		case a.Kind == "temple":
 			lead = templeLead
 			a.Count = 1
-		case "hourly":
+		case a.Kind == "hourly":
 			if a.Count < 1 || a.Count > 12 {
 				return 400
 			}
@@ -246,7 +247,7 @@ func (s *show) handle(a action, now time.Time) int {
 		}
 		start := now.Add(time.Duration(a.Delay)*time.Millisecond + s.clock.Delay)
 		next, _ := upcoming(now)
-		if a.Kind == "carol" && start.Add(carolDuration()+time.Second).UnixMilli() >= next.Start {
+		if c != nil && start.Add(c.duration+time.Second).UnixMilli() >= next.Start {
 			return 409
 		}
 		if start.UnixMilli()+1000 >= next.Start {
@@ -325,8 +326,8 @@ func (s *show) draw(now time.Time) {
 		s.news = time.Time{}
 	}
 	if s.Playing != nil {
-		if s.Playing.Kind == "carol" {
-			carolFrame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Start)))
+		if c := choirs[s.Playing.Kind]; c != nil {
+			c.frame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Start)), c.notes)
 		} else if s.Playing.Kind == "temple" {
 			t := now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds()
 			if t < 0 {

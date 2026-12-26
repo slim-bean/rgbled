@@ -68,6 +68,7 @@ function clockText(h, m) {
 const kind = (p) =>
   ({
     carol: 'Carol of the Bells',
+    cathedral: 'Cathedral Edition',
     temple: 'Temple bell',
     hourly: 'Westminster',
   })[p.kind]
@@ -109,11 +110,8 @@ function update(s) {
       ? s.effects.find((e) => e.id === s.effect)?.name
       : 'Lights off'
   $('detail').textContent = s.playing
-    ? s.playing.kind === 'carol'
-      ? 'Bell choir · 1:15'
-      : s.playing.kind === 'temple'
-        ? 'Violet wave'
-        : s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's')
+    ? ({ carol: 'Bell choir · 1:15', cathedral: 'Four choirs · 1:44', temple: 'Violet wave' }[s.playing.kind]
+      ?? s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's'))
     : !s.lights
       ? 'Back at 6:00 AM'
       : !s.hold

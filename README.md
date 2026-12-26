@@ -41,6 +41,12 @@ Bells → Performances → Carol of the Bells plays a 75-second bell choir with 
 
 `prepare_shows.py` renders 22 pitched Mellow shells with shorter sustain for rapid passages. Only the low register feeds the 120 Hz crossover. The renderer checks all 497 strikes against the embedded cues. `python3 render_carol.py /tmp/tree-mix` produces the legacy additive version. If editing the music, also copy the generated `carol.json` to `assets/carol.json` before rebuilding Go to keep the LED cues synchronized.
 
+### Cathedral Edition · manual only
+
+The second Play button in the same card starts a separate 1:44 orchestration of the same public-domain variation. Four registers enter in layers: wood-struck alto and soprano, felt tenor and steel-struck Colossus bass. Only the bass choir feeds the sub at the −33 dB show setting. Each choir has its own band of light, merging into a gold afterglow over the last 14 seconds.
+
+Run `python3 prepare_cathedral.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` separately on the build host. Install `cathedral.wav` alongside (not instead of) `carol.wav`. Compare `/tmp/tree-mix/cathedral.json` with `assets/cathedral.json`; if the cues change, replace the embedded file and rebuild the binary with the matching audio. Preserve both performances when refreshing the audio directory.
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.

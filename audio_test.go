@@ -90,8 +90,10 @@ func TestSilentALSA(t *testing.T) {
 	if err := clock.playTemple(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := clock.playCarol(ctx); err != nil {
-		t.Fatal(err)
+	for _, c := range choirs {
+		if err := clock.playChoir(ctx, c); err != nil {
+			t.Fatal(err)
+		}
 	}
 	bank := makeSamples()
 	if err := loadMelody(dir, &bank); err != nil && !os.IsNotExist(err) {

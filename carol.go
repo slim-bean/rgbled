@@ -15,20 +15,35 @@ import (
 //
 //go:embed assets/carol.json
 var carolTiming []byte
-var carolNotes = func() (notes [][3]int) {
-	if err := json.Unmarshal(carolTiming, &notes); err != nil {
+
+//go:embed assets/cathedral.json
+var cathedralTiming []byte
+
+type choir struct {
+	file     string
+	notes    [][3]int
+	duration time.Duration
+	frame    func([]led.LED, time.Duration, [][3]int)
+}
+
+func newChoir(file string, data []byte, tailMS int, frame func([]led.LED, time.Duration, [][3]int)) *choir {
+	c := &choir{file: file, frame: frame}
+	if err := json.Unmarshal(data, &c.notes); err != nil {
 		panic(err)
 	}
-	return
-}()
-
-func carolDuration() time.Duration {
-	return time.Duration(carolNotes[len(carolNotes)-1][0]+8200) * time.Millisecond
+	c.duration = time.Duration(c.notes[len(c.notes)-1][0]+tailMS) * time.Millisecond
+	return c
 }
-func (b TreeBells) playCarol(ctx context.Context) error {
-	return b.playFile(ctx, "carol.wav", func(start time.Time) []BellCue {
-		cues := make([]BellCue, len(carolNotes))
-		for i, n := range carolNotes {
+
+var choirs = map[string]*choir{
+	"carol":     newChoir("carol.wav", carolTiming, 8200, carolFrame),
+	"cathedral": newChoir("cathedral.wav", cathedralTiming, 14000, cathedralFrame),
+}
+
+func (b TreeBells) playChoir(ctx context.Context, c *choir) error {
+	return b.playFile(ctx, c.file, func(start time.Time) []BellCue {
+		cues := make([]BellCue, len(c.notes))
+		for i, n := range c.notes {
 			cues[i] = BellCue{At: start.Add(time.Duration(n[0]) * time.Millisecond), Strike: i + 1, Count: len(cues)}
 		}
 		return cues
@@ -37,7 +52,7 @@ func (b TreeBells) playCarol(ctx context.Context) error {
 
 // Each active register illuminates a different height, from low ruby and
 // emerald to gold and frosty silver. Keep the closing chord ringing together.
-func carolFrame(frame []led.LED, elapsed time.Duration) {
+func carolFrame(frame []led.LED, elapsed time.Duration, carolNotes [][3]int) {
 	ms := int(elapsed.Milliseconds())
 	end := carolNotes[len(carolNotes)-1][0]
 	var colors [ledCount][3]float64
