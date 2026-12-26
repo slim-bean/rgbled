@@ -329,6 +329,9 @@ h3 {
 .play[data-kind='carol'] {
   background: #9ce5c3;
 }
+.play[data-kind='shchedryk'] {
+  background: #a5dbff;
+}
 .play[data-kind='temple'] {
   color: #f0daff;
   background: #533d68;

@@ -19,6 +19,11 @@ var carolTiming []byte
 //go:embed assets/cathedral.json
 var cathedralTiming []byte
 
+// Shchedryk cues store voice (0–3) rather than pitch in the middle column.
+//
+//go:embed assets/shchedryk.json
+var shchedrykTiming []byte
+
 type choir struct {
 	file     string
 	notes    [][3]int
@@ -38,6 +43,7 @@ func newChoir(file string, data []byte, tailMS int, frame func([]led.LED, time.D
 var choirs = map[string]*choir{
 	"carol":     newChoir("carol.wav", carolTiming, 8200, carolFrame),
 	"cathedral": newChoir("cathedral.wav", cathedralTiming, 14000, cathedralFrame),
+	"shchedryk": newChoir("shchedryk.wav", shchedrykTiming, 8000, shchedrykFrame),
 }
 
 func (b TreeBells) playChoir(ctx context.Context, c *choir) error {

@@ -47,6 +47,12 @@ The second Play button in the same card starts a separate 1:44 orchestration of 
 
 Run `python3 prepare_cathedral.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` separately on the build host. Install `cathedral.wav` alongside (not instead of) `carol.wav`. Compare `/tmp/tree-mix/cathedral.json` with `assets/cathedral.json`; if the cues change, replace the embedded file and rebuild the binary with the matching audio. Preserve both performances when refreshing the audio directory.
 
+### Shchedryk · 1922 Edition · manual only
+
+The third button plays a new 77.17-second bell interpretation of Leontovych’s Ukrainian SATB work. It uses an independent score, not the 497-hit variation. The [1922 Ukrainian National Choir recording](https://commons.wikimedia.org/wiki/File:Shchedryk%27s_%22Carol_of_the_Bells%22_%281922%29.oga) provided the phrase timings, pitches and two dynamic peaks. Inner voices are approximate where the recording obscures them. This is not a verified note-for-note transcription. Only synthesized bells are used. Four bands of amber, gold, blue and silver follow the voices, not the pitch ranges.
+
+Run `python3 prepare_shchedryk.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry`. Compare the generated `shchedryk.json` with `assets/shchedryk.json` (milliseconds, voice 0–3, strength). Install `shchedryk.wav` alongside `carol.wav` and `cathedral.wav`, rebuilding with matching embedded cues if they change.
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.

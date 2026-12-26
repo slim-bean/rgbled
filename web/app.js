@@ -69,6 +69,7 @@ const kind = (p) =>
   ({
     carol: 'Carol of the Bells',
     cathedral: 'Cathedral Edition',
+    shchedryk: 'Shchedryk',
     temple: 'Temple bell',
     hourly: 'Westminster',
   })[p.kind]
@@ -110,7 +111,12 @@ function update(s) {
       ? s.effects.find((e) => e.id === s.effect)?.name
       : 'Lights off'
   $('detail').textContent = s.playing
-    ? ({ carol: 'Bell choir · 1:15', cathedral: 'Four choirs · 1:44', temple: 'Violet wave' }[s.playing.kind]
+    ? ({
+        carol: 'Bell choir · 1:15',
+        cathedral: 'Four choirs · 1:44',
+        shchedryk: '1922 Edition · 1:17',
+        temple: 'Violet wave',
+      }[s.playing.kind]
       ?? s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's'))
     : !s.lights
       ? 'Back at 6:00 AM'
