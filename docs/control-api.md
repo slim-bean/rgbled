@@ -1,6 +1,6 @@
 # Tree remote · v1
 
-Base URL on the shared Pi: `http://127.0.0.1:8080/api/v1`. On the trusted home LAN replace `127.0.0.1` with `rgbled.edjusted.com`. HTTP/1.1, JSON, keep-alive. No BLE or GPIO ownership required. Loopback needs no credentials. LAN access requires both an allowed source IP and credentials. For a browser use HTTP Basic username `tree` and the pairing code. For a device use `Authorization: Bearer <pairing-code>`. Retrieve the code via `ssh pi@rgbled.edjusted.com 'cat ~/.config/rgbled/key'`. HTTP is cleartext; use only on trusted networks, never forward this port to the Internet. No CORS or proxy support.
+Base URL on the shared Pi: `http://127.0.0.1:8080/api/v1`. On the trusted home LAN replace `127.0.0.1` with `rgbled.edjusted.com`. HTTP/1.1, JSON, keep-alive. No BLE or GPIO ownership required. No credentials required for loopback or configured LAN clients. Anyone on the allowed subnet can control playback. HTTP is cleartext; use only on trusted networks, never forward this port to the Internet. No CORS or proxy support.
 
 The [Python example](../examples/tree_remote.py) has no dependencies. Run `python3 examples/tree_remote.py listen` for a read-only subscriber, or `python3 examples/tree_remote.py E4 --velocity 80` to ring one note. HTTP and event handlers live in `control.go`; the single display/audio owner in `show.go` serializes commands.
 
@@ -17,7 +17,7 @@ curl -H 'Content-Type: application/json' -d '{"note":"E4","velocity":96}' http:/
 POST with `Content-Type: application/json`. `202` accepted, `400` invalid, `409` busy (scheduled shows take priority), `429` too fast, `503` unavailable. Don't replay stale commands.
 
 - `/effect` `{"effect":"aurora","seconds":600}`. ID from state; 1–86400 seconds, 0/omitted until changed. `{"effect":"shuffle"}` resumes rotation. Holds survive chimes but not restart. The overnight lights-off schedule still applies.
-- `/play` `{"kind":"hourly","count":3}` (1–12) or `{"kind":"temple"}`. Optional `delay_ms` 0–120000, e.g. 60000 for BLE upload lead. Delay targets **file start**, not first toll.
+- `/play` `{"kind":"hourly","count":3}` (1–12), `{"kind":"temple"}` or `{"kind":"carol"}`. The carol is manual only, starts with a note at +200 ms, and returns 409 if its 75.25 s duration plus 1 s margin would overlap the next scheduled start. Retry after the scheduled show; it does not queue automatically. Optional `delay_ms` 0–120000, e.g. 60000 for BLE upload lead. Delay targets **file start**, not first toll.
 - `/stop` `{}` cancels pending/active audio including live voices, not future scheduled shows.
 
 ## Pixel64 and clock subscribers

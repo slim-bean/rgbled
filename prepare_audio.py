@@ -80,3 +80,5 @@ if __name__ == '__main__':
         render(masters / name, output / name)
     # The temple bell is already mixed for the Pi, including the wake-up pulse.
     shutil.copyfile(masters / 'bonsho.wav', output / 'bonsho.wav')
+    from render_carol import render as render_carol
+    render_carol(output)

@@ -4,7 +4,7 @@ A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around th
 
 ## Evergreen · phone remote
 
-Open `http://rgbled.edjusted.com:8080/` on home Wi-Fi. Use username `tree` and the password from `ssh pi@rgbled.edjusted.com 'cat ~/.config/rgbled/key'`. The picture is driven by live RGB frames, not a camera. Tap a tile after choosing a hold duration; **Shuffle** releases it. **Bells** has four melody pads, a deep **Hour toll** pad, a **DJ airhorn** pad, velocity, manual performances and an optional 60-second lead for listeners. **Clock** broadcasts a time of day without changing the system clock. All tabs control the same tree.
+Open `http://rgbled.edjusted.com:8080/` on home Wi-Fi. No username or password is required. Anyone on the configured LAN can operate the lights and audio. The picture is driven by live RGB frames, not a camera. Tap a tile after choosing a hold duration; **Shuffle** releases it. **Bells** has four melody pads, a deep **Hour toll** pad, a **DJ airhorn** pad, velocity, manual performances and an optional 60-second lead for listeners. **Clock** broadcasts a time of day without changing the system clock. All tabs control the same tree.
 
 For physical button and Pixel64 integrations see the [v1 wire protocol](docs/control-api.md). The event stream is a publisher, not a BLE driver. Pixel64 must subscribe to react to manual signals. Scheduled chimes take priority over live play; the New Year's countdown owns the display exclusively during its finale. The single-note sample is the first E4 from the supplied `wav/03.wav`, pitched into a four-note bank at startup. Those four melody notes use only the main speaker. The fifth pad plays just the last 14 seconds of the rendered `01.wav`, including its subwoofer channel and a whole-tree gold flash. It skips the melody and wake-up pulse for immediate response, so a sleeping sub may miss the first attack. The manual DJ airhorn uses the main speaker only. Repeated taps restart the blast. For a custom recording, run `python3 prepare_airhorn.py input.mp3 /tmp/airhorn.s16le` on the host (FFmpeg and NumPy), copy the resulting file into the Pi's `RGBLED_WAV` directory and restart `rgbled`. The pink and orange sweeps follow the recording's energy. Keep this local asset when replacing the audio directory; it isn't in Git. Without it the synth plays two short blasts and a longer one.
 
@@ -15,7 +15,13 @@ RGBLED_SIMULATE=1 RGBLED_HTTP=127.0.0.1:8080 go run .
 # Open http://127.0.0.1:8080/ and use the local API.
 ```
 
-HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR, DNS name and key path). On the Pi as `pi`, create the key once: `mkdir -p ~/.config/rgbled; (umask 077; openssl rand -hex 8 > ~/.config/rgbled/key)`. Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward; credentials travel over plain HTTP.
+HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR and DNS name). Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward this unauthenticated service.
+
+## Carol of the Bells · manual only
+
+Bells → Performances → Carol of the Bells plays a 75-second bell choir with register-mapped lighting. The musical source is Mykola Leontovych's public-domain Ukrainian *Shchedryk*, IML 1, Kyiv, 1921, *Vybrani khorovi tvory* ([catalogue](https://imslp.org/wiki/Carol_of_the_Bells_(Leontovych,_Mykola))). This instrumental variation uses synthesized bell timbres, not the later English adaptation or any existing recording.
+
+`prepare_audio.py` includes the carol. To render it alone: `python3 render_carol.py /tmp/tree-mix` (NumPy). Install `carol.wav` alongside the hourly recordings. If editing the music, also copy the generated `carol.json` to `assets/carol.json` before rebuilding Go to keep the LED cues synchronized.
 
 ## Animation guide
 

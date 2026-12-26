@@ -90,17 +90,16 @@ func TestKeys(t *testing.T) {
 }
 func TestAPIBoundaries(t *testing.T) {
 	s := simulation()
-	h := s.handler(netip.MustParsePrefix("172.20.0.0/16"), "tree.test", "example-key-1234")
+	h := s.handler(netip.MustParsePrefix("172.20.0.0/16"), "tree.test")
 	for _, tc := range []struct {
-		ip, host, origin, token string
-		want                    int
+		ip, host, origin string
+		want             int
 	}{
-		{"127.0.0.1", "localhost", "", "", 200}, {"127.0.0.1", "other.test", "", "", 403}, {"127.0.0.1", "localhost", "http://other.test", "", 403}, {"172.20.1.2", "tree.test", "", "", 401}, {"172.20.1.2", "tree.test", "http://tree.test", "example-key-1234", 200}, {"192.0.2.1", "tree.test", "", "example-key-1234", 403},
+		{"127.0.0.1", "localhost", "", 200}, {"127.0.0.1", "other.test", "", 403}, {"127.0.0.1", "localhost", "http://other.test", 403}, {"172.20.1.2", "tree.test", "", 200}, {"172.20.1.2", "tree.test", "http://tree.test", 200}, {"192.0.2.1", "tree.test", "", 403},
 	} {
 		q := httptest.NewRequest("GET", "http://"+tc.host+"/", nil)
 		q.RemoteAddr = tc.ip + ":443"
 		q.Header.Set("Origin", tc.origin)
-		q.SetBasicAuth("tree", tc.token)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, q)
 		if w.Code != tc.want {
@@ -114,7 +113,7 @@ func TestSignalStream(t *testing.T) {
 	defer cancel()
 	s.announce(time.Now())
 	go s.run(ctx)
-	server := httptest.NewServer(s.handler(netip.Prefix{}, "", ""))
+	server := httptest.NewServer(s.handler(netip.Prefix{}, ""))
 	defer server.Close()
 	client := server.Client()
 	client.Timeout = 3 * time.Second

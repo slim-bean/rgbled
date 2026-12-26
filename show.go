@@ -140,6 +140,9 @@ func (s *show) start(p *performance) {
 	go func() {
 		if s.sim {
 			duration := 31 * time.Second
+			if p.Kind == "carol" {
+				duration = carolDuration()
+			}
 			if p.Kind == "hourly" {
 				duration = 34*time.Second + time.Duration(p.Count-1)*bellGap
 			}
@@ -148,6 +151,8 @@ func (s *show) start(p *performance) {
 			case <-ctx.Done():
 			}
 			done <- nil
+		} else if p.Kind == "carol" {
+			done <- s.clock.playCarol(ctx)
 		} else if p.Kind == "temple" {
 			done <- s.clock.playTemple(ctx)
 		} else {
@@ -208,6 +213,9 @@ func (s *show) handle(a action, now time.Time) int {
 		}
 		lead := bellLead
 		switch a.Kind {
+		case "carol":
+			lead = time.Duration(carolNotes[0][0]) * time.Millisecond
+			a.Count = 1
 		case "temple":
 			lead = templeLead
 			a.Count = 1
@@ -223,6 +231,9 @@ func (s *show) handle(a action, now time.Time) int {
 		}
 		start := now.Add(time.Duration(a.Delay)*time.Millisecond + s.clock.Delay)
 		next, _ := upcoming(now)
+		if a.Kind == "carol" && start.Add(carolDuration()+time.Second).UnixMilli() >= next.Start {
+			return 409
+		}
 		if start.UnixMilli()+1000 >= next.Start {
 			return 409
 		}
@@ -294,7 +305,9 @@ func (s *show) draw(now time.Time) {
 		s.news = time.Time{}
 	}
 	if s.Playing != nil {
-		if s.Playing.Kind == "temple" {
+		if s.Playing.Kind == "carol" {
+			carolFrame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Start)))
+		} else if s.Playing.Kind == "temple" {
 			t := now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds()
 			if t < 0 {
 				return

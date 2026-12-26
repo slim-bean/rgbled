@@ -1,7 +1,7 @@
 """Python 3 standard-library examples for a button controller or time listener.
 
 On the Pi: python3 examples/tree_remote.py listen
-LAN clients: set TREE_HOST (host:port) and TREE_KEY in the environment.
+LAN clients: set TREE_HOST (host:port) in the environment.
 """
 import argparse
 import http.client
@@ -12,8 +12,6 @@ import time
 
 HOST = os.environ.get('TREE_HOST', '127.0.0.1:8080')
 HEADERS = {'Content-Type': 'application/json'}
-if os.environ.get('TREE_KEY'):
-    HEADERS['Authorization'] = 'Bearer ' + os.environ['TREE_KEY']
 
 
 class Buttons:

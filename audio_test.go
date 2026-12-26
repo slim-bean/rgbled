@@ -23,6 +23,9 @@ func TestSilentALSA(t *testing.T) {
 	if err := clock.playTemple(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := clock.playCarol(ctx); err != nil {
+		t.Fatal(err)
+	}
 	bank := makeSamples()
 	toll, err := loadToll(dir)
 	if err != nil {

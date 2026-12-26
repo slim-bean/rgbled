@@ -322,6 +322,9 @@ h3 {
   width: 100%;
   margin-top: 14px;
 }
+.play[data-kind='carol'] {
+  background: #9ce5c3;
+}
 .play[data-kind='temple'] {
   color: #f0daff;
   background: #533d68;

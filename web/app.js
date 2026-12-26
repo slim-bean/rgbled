@@ -33,7 +33,7 @@ async function send(op, data = {}) {
       throw Error(
         {
           400: 'Check your settings',
-          409: 'A performance is already playing or due',
+          409: 'A performance is playing or a scheduled chime is too close',
           429: 'Too many taps',
           503: 'Tree unavailable',
         }[res.status] || 'Command failed',
@@ -64,7 +64,12 @@ function build(effects) {
 function clockText(h, m) {
   return `${+h % 12 || 12}:${m} ${+h >= 12 ? 'PM' : 'AM'}`
 }
-const kind = (p) => (p.kind === 'temple' ? 'Temple bell' : 'Westminster')
+const kind = (p) =>
+  ({
+    carol: 'Carol of the Bells',
+    temple: 'Temple bell',
+    hourly: 'Westminster',
+  })[p.kind]
 function update(s) {
   if (!state) {
     build(s.effects)
@@ -102,9 +107,11 @@ function update(s) {
       ? s.effects.find((e) => e.id === s.effect)?.name
       : 'Lights off'
   $('detail').textContent = s.playing
-    ? s.playing.kind === 'temple'
-      ? 'Violet wave'
-      : s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's')
+    ? s.playing.kind === 'carol'
+      ? 'Bell choir · 1:15'
+      : s.playing.kind === 'temple'
+        ? 'Violet wave'
+        : s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's')
     : !s.lights
       ? 'Back at 6:00 AM'
       : !s.hold

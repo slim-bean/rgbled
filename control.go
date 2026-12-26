@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -14,7 +13,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -186,7 +184,7 @@ func (r *remote) post(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "display unavailable", 503)
 	}
 }
-func (r *remote) handler(lan netip.Prefix, host, token string) http.Handler {
+func (r *remote) handler(lan netip.Prefix, host string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, q *http.Request) {
 		data, _ := web.ReadFile("web/index.html")
@@ -228,17 +226,6 @@ func (r *remote) handler(lan netip.Prefix, host, token string) http.Handler {
 				return
 			}
 		}
-		if !ip.IsLoopback() {
-			key, _ := strings.CutPrefix(q.Header.Get("Authorization"), "Bearer ")
-			if user, pass, ok := q.BasicAuth(); ok && user == "tree" {
-				key = pass
-			}
-			if token == "" || subtle.ConstantTimeCompare([]byte(key), []byte(token)) != 1 {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Evergreen tree"`)
-				http.Error(w, "Use tree and the Pi pairing code", 401)
-				return
-			}
-		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -247,16 +234,8 @@ func (r *remote) handler(lan netip.Prefix, host, token string) http.Handler {
 }
 func (r *remote) serve(ctx context.Context, addr, network, host string) error {
 	var lan netip.Prefix
-	var token string
 	if network != "" {
-		b, err := os.ReadFile(os.Getenv("RGBLED_KEY_FILE"))
-		if err != nil {
-			return err
-		}
-		token = strings.TrimSpace(string(b))
-		if len(token) < 12 {
-			return fmt.Errorf("pairing key too short")
-		}
+		var err error
 		lan, err = netip.ParsePrefix(network)
 		if err != nil || !lan.Addr().Is4() || !lan.Masked().Addr().IsPrivate() || lan.Bits() < 16 {
 			return fmt.Errorf("invalid private RGBLED_LAN %q", network)
@@ -266,7 +245,7 @@ func (r *remote) serve(ctx context.Context, addr, network, host string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Handler: r.handler(lan, host, token), ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192}
+	srv := &http.Server{Handler: r.handler(lan, host), ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192}
 	go func() { <-ctx.Done(); srv.Close() }()
 	go func() {
 		if err := srv.Serve(ln); err != http.ErrServerClosed {
