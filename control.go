@@ -43,6 +43,7 @@ type state struct {
 	Lights  bool         `json:"lights"`
 	SubDB   int          `json:"sub_db"`
 	SATB    bool         `json:"satb"`
+	Gongs   bool         `json:"gongs"`
 	Playing *performance `json:"playing"`
 	Pending *performance `json:"pending"`
 	Next    *performance `json:"next"`

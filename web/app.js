@@ -82,6 +82,8 @@ function update(s) {
   if (s.error && s.error !== state?.error) toast('Audio failed: ' + s.error)
   state = s
   $('satbRow').hidden = !s.satb
+  $$('#keys .gong').forEach((b) => (b.hidden = !s.gongs))
+  $('subHelp').textContent = (s.gongs ? 'Toll & gongs' : 'Hour toll only') + ' · shared across remotes'
   if (!subPending && !subTimer && Number.isInteger(s.sub_db)) showSub(s.sub_db)
   connection(true)
   const iso = s.local_time,
@@ -239,18 +241,23 @@ $('signal').onclick = async () => {
     state.local_time.slice(19)
   if (await send('signal', { local_time })) toast('Time signal broadcast')
 }
-;['B3', 'E4', 'F#4', 'G#4', 'TOLL', 'AIRHORN'].forEach((note, i) => {
+;['B3', 'E4', 'F#4', 'G#4', 'TOLL', 'AIRHORN', 'GONG', 'TAMTAM', 'RISING'].forEach((note, i) => {
   const b = document.createElement('button')
   b.dataset.note = note
   b.style.setProperty(
     '--tint',
-    ['#946039', '#456e65', '#365580', '#684782', '#895b23', '#aa3454'][i],
+    ['#946039', '#456e65', '#365580', '#684782', '#895b23', '#aa3454', '#a35b20', '#396192', '#7d469a'][i],
   )
   if (note === 'TOLL') {
     b.innerHTML = '<svg aria-hidden="true"><use href="#bell"/></svg> Hour toll'
   } else if (note === 'AIRHORN') {
     b.innerHTML =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h5l9-5v16l-9-5H2zM5 14l2 7h4l-2-6M20 11h3m-4-5 2-2m-2 12 2 2"/></svg> DJ airhorn'
+  } else if (i >= 6) {
+    b.className = 'gong'
+    b.hidden = true
+    b.textContent = ['Temple', 'Tam-tam', 'Rising'][i - 6]
+    b.setAttribute('aria-label', b.textContent + ' gong')
   } else b.textContent = note.replace('#', '♯')
   const strike = () => {
     flash(b)

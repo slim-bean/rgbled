@@ -24,9 +24,10 @@ var e4 []byte
 const (
 	tollPad    = 4
 	airhornPad = 5
+	firstGong  = 6
 )
 
-var noteNames = [...]string{"B3", "E4", "F#4", "G#4", "TOLL", "AIRHORN"}
+var noteNames = [...]string{"B3", "E4", "F#4", "G#4", "TOLL", "AIRHORN", "GONG", "TAMTAM", "RISING"}
 
 func band(note string) int {
 	for i, n := range noteNames {
@@ -42,28 +43,28 @@ type samples [len(noteNames)][]int16
 // Keep the pad independent of scheduled recordings. If no isolated strike
 // is installed, the last 14 seconds of the one o'clock mix are one toll.
 func loadToll(dir string) ([]int16, error) {
-	pcm, err := readToll(filepath.Join(dir, "toll.wav"), 0)
+	pcm, err := readStereoPad(filepath.Join(dir, "toll.wav"), 0, 14)
 	if os.IsNotExist(err) {
-		return readToll(filepath.Join(dir, "01.wav"), 20)
+		return readStereoPad(filepath.Join(dir, "01.wav"), 20, 14)
 	}
 	return pcm, err
 }
 
-func readToll(path string, skipSeconds int) ([]int16, error) {
+func readStereoPad(path string, skipSeconds, seconds int) ([]int16, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 	intro := skipSeconds * 48000 * 4
-	const tail = 14 * 48000 * 4
+	tail := seconds * 48000 * 4
 	var header [44]byte
 	if _, err := io.ReadFull(f, header[:]); err != nil {
 		return nil, err
 	}
 	le := binary.LittleEndian
 	if string(header[:4]) != "RIFF" || string(header[8:16]) != "WAVEfmt " || le.Uint16(header[20:]) != 1 || le.Uint16(header[22:]) != 2 || le.Uint32(header[24:]) != 48000 || le.Uint16(header[34:]) != 16 || string(header[36:40]) != "data" || le.Uint32(header[40:]) != uint32(intro+tail) {
-		return nil, fmt.Errorf("expected rendered %ds stereo 48 kHz 16-bit %s", skipSeconds+14, path)
+		return nil, fmt.Errorf("expected rendered %ds stereo 48 kHz 16-bit %s", skipSeconds+seconds, path)
 	}
 	if _, err = f.Seek(int64(len(header)+intro), io.SeekStart); err != nil {
 		return nil, err
@@ -182,7 +183,7 @@ func (m *mixer) add(bank *samples, h hit) {
 			}
 		}
 	}
-	m.voices[m.next] = voice{pcm: bank[h.pad], velocity: h.velocity, stereo: h.pad == tollPad, horn: h.pad == airhornPad}
+	m.voices[m.next] = voice{pcm: bank[h.pad], velocity: h.velocity, stereo: h.pad == tollPad || h.pad >= firstGong, horn: h.pad == airhornPad}
 	m.next = (m.next + 1) % len(m.voices)
 }
 func (m *mixer) mix(block []byte) bool {
@@ -214,7 +215,7 @@ func (m *mixer) mix(block []byte) bool {
 			total += sample
 			v.pcm = v.pcm[1:]
 		}
-		// Limit stacked tolls before trim. Ramp live changes over one 10 ms
+		// Limit stacked tolls and gongs before trim. Ramp live changes over one 10 ms
 		// block so the waveform doesn't jump. At +6 dB peak is at most 451.
 		gain := target
 		if m.gain != target {

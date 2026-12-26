@@ -89,7 +89,14 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 			log.Printf("SATB unavailable: %v", err)
 		}
 	}
+	s.Gongs = sim
 	if clock.WavDir != "" && !sim {
+		if e := loadGongs(clock.WavDir, &s.bank); e == nil {
+			s.Gongs = true
+			log.Print("Loaded Bellfoundry gongs (3 x 18s)")
+		} else if !os.IsNotExist(e) {
+			log.Printf("Gongs unavailable: %v", e)
+		}
 		var err error
 		if e := loadMelody(clock.WavDir, &s.bank); e == nil {
 			log.Print("Loaded Bellfoundry Mellow pads (4 x 12s)")
@@ -373,6 +380,11 @@ func (s *show) draw(now time.Time) {
 				p.Green = byte(124*v + float64(p.Green)*(1-v))
 				p.Blue = byte(32*v + float64(p.Blue)*(1-v))
 				p.Brightness = 12
+			}
+		}
+		for i, at := range s.flashes[firstGong:] {
+			if age := now.Sub(at).Seconds(); age >= 0 && age < 6 {
+				gongWave(s.pixels, i, age, s.strength[firstGong+i])
 			}
 		}
 		age := now.Sub(s.flashes[airhornPad]).Seconds()

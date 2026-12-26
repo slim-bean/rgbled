@@ -341,11 +341,12 @@ h3 {
 }
 #keys {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 6px;
 }
 #keys button {
+  grid-column: span 3;
   touch-action: none;
   flex-direction: column;
   height: 94px;
@@ -357,7 +358,7 @@ h3 {
 }
 #keys [data-note='TOLL'],
 #keys [data-note='AIRHORN'] {
-  grid-column: span 2;
+  grid-column: span 6;
   padding: 0 4px;
   white-space: nowrap;
   flex-direction: row;
@@ -373,6 +374,20 @@ h3 {
   color: #ffdae3;
   border-color: #a8445c;
   background: linear-gradient(110deg, #421c30, #812645, #421c30);
+}
+#keys .gong {
+  grid-column: span 4;
+  height: 70px;
+  padding: 0;
+  gap: 4px;
+  font: 600 14px system-ui, sans-serif;
+}
+#keys .gong::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f8ca70 8%, #603518 20%, transparent 25%, transparent 54%, #573413 58%, #ffc766 66%, transparent 70%), conic-gradient(#885323, #ffda91, #95572d, #fddb98, #885323);
 }
 #keys .down {
   box-shadow: 0 0 14px var(--tint);

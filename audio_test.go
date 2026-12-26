@@ -116,6 +116,9 @@ func TestSilentALSA(t *testing.T) {
 	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
+	if err := loadGongs(dir, &bank); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	hits := make(chan hit, 4)
 	done := make(chan error, 1)
 	go func() { done <- playKeys(ctx, "null", &bank, hits, false, nil) }()
@@ -128,6 +131,11 @@ func TestSilentALSA(t *testing.T) {
 	longest := max(len(bank[airhornPad]), len(bank[1]))
 	time.Sleep(time.Duration(longest)*time.Second/48000 + 4500*time.Millisecond)
 	hits <- hit{tollPad, 110}
+	for pad := firstGong; pad < len(bank); pad++ {
+		if len(bank[pad]) > 0 {
+			hits <- hit{pad, 110}
+		}
+	}
 	time.Sleep(250 * time.Millisecond)
 	select {
 	case err := <-done:
