@@ -29,7 +29,7 @@ Install `mellow.s16le` in `RGBLED_WAV` with mode 0644 and restart `rgbled`. The 
 
 ## Bellfoundry · Colossus hour pad
 
-Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed natural bass. Remove `toll.wav` and restart to restore the original pad. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
+Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed natural bass. The attack adds 5 dB on the sub and 1.2 dB on the main speaker for 400 ms, easing back to the original Colossus levels by 1.5 seconds. Remove `toll.wav` and restart to restore the original pad. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
 
 ## Carol of the Bells · manual only
 

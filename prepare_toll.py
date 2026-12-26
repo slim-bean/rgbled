@@ -31,7 +31,12 @@ def render(engine, output):
             low += alpha * (sample - low)
             bass += alpha * (low - bass)
             sub[i] = bass
-        pcm = np.rint(np.column_stack((sub * SUB_GAIN, mono * MAIN_GAIN)))
+        mix = np.column_stack((sub * SUB_GAIN, mono * MAIN_GAIN))
+        # Hold the attack boost for 400 ms, then ease back in dB over 1.1 s.
+        t = np.arange(round(1.5 * RATE)) / RATE
+        envelope = 0.5 + 0.5 * np.cos(np.pi * np.clip((t - 0.4) / 1.1, 0, 1))
+        mix[:len(t)] *= 10**(envelope[:, None] * [5.0, 1.2] / 20)  # sub, main
+        pcm = np.rint(mix)
         peaks = np.abs(pcm).max(axis=0)
         if not (0 < peaks[0] <= 226 and 0 < peaks[1] <= 6000):
             raise ValueError(f'unsafe or missing sub/main output: {peaks}')
