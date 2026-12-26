@@ -8,6 +8,8 @@ Open `https://tree.edjusted.com/` on home Wi-Fi (or `http://rgbled.edjusted.com:
 
 For physical button and Pixel64 integrations see the [v1 wire protocol](docs/control-api.md). The event stream is a publisher, not a BLE driver. Pixel64 must subscribe to react to manual signals. Scheduled chimes take priority over live play; the New Year's countdown owns the display exclusively during its finale. The four melody pads use separate 12-second Bellfoundry strikes on the main speaker only. If the optional bank is missing or invalid, all four revert to the original short E4 from `wav/03.wav`, resampled at startup. The fifth pad plays the isolated 14-second Colossus `toll.wav`, including its subwoofer channel and a whole-tree gold flash. If absent, the last 14 seconds of the rendered `01.wav` are used instead. It skips the melody and wake-up pulse for immediate response, so a sleeping sub may miss the first attack. The manual DJ airhorn uses the main speaker only. Repeated taps restart the blast. For a custom recording, run `python3 prepare_airhorn.py input.mp3 /tmp/airhorn.s16le` on the host (FFmpeg and NumPy), copy the resulting file into the Pi's `RGBLED_WAV` directory and restart `rgbled`. The pink and orange sweeps follow the recording's energy. Keep this local asset when replacing the audio directory; it isn't in Git. Without it the synth plays two short blasts and a longer one.
 
+Pad audio plays from memory on the Pi; Wi-Fi carries commands, not audio. ALSA clocks the mixer through a one-page pipe. The player requests an 80 ms buffer, 10 ms periods and a 60 ms prefill. This trades some response time on overlapping taps for scheduling headroom. Only simulation and the silent `null` device need a software timer.
+
 Local development, no hardware, sound or LAN access required (Go 1.22+):
 
 ```sh
@@ -29,7 +31,7 @@ Install `mellow.s16le` in `RGBLED_WAV` with mode 0644 and restart `rgbled`. The 
 
 ## Bellfoundry · Colossus hour pad
 
-Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed natural bass. The attack adds 5 dB on the sub and 1.2 dB on the main speaker for 400 ms, easing back to the original Colossus levels by 1.5 seconds. Remove `toll.wav` and restart to restore the original pad. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
+Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed bell plus phase-matched reinforcement at the 61.7 Hz prime and 30.9 Hz hum. The attack blends in a harder steel strike, adds 5 dB on the sub and 1.2 dB on the main speaker for 400 ms, and eases back to the original Colossus levels by 1.5 seconds. Independent look-ahead gain reduction keeps both outputs under the hardware mix limits. Remove `toll.wav` and restart to restore the original pad. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
 
 ## Carol of the Bells · manual only
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -189,18 +190,35 @@ func (m *mixer) mix(block []byte) bool {
 	return active
 }
 
-// One short-lived PCM stream for an entire series of taps, never one process
-// per hit. Pace writes so Linux's pipe buffer can't queue hundreds of ms.
+// Backpressure from aplay, not Go timer ticks, clocks real playback. Keep
+// the pipe at one Pi page (~21 ms) so it can't hide hundreds of ms of audio
+// ahead of a new hit. ALSA gets eight 10 ms periods and starts after six.
+func startKeys(ctx context.Context, device string) (*exec.Cmd, *os.File, error) {
+	if device == "" {
+		device = "default"
+	}
+	cmd := exec.CommandContext(ctx, "aplay", "-q", "-D", device, "-t", "raw", "-f", "S16_LE", "-c", "2", "-r", "48000", "-B", "80000", "-F", "10000", "-R", "60000")
+	cmd.Stderr = os.Stderr
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer reader.Close()
+	if _, _, errno := syscall.Syscall(syscall.SYS_FCNTL, writer.Fd(), syscall.F_SETPIPE_SZ, 4096); errno != 0 {
+		writer.Close()
+		return nil, nil, fmt.Errorf("set audio pipe size: %w", errno)
+	}
+	cmd.Stdin = reader
+	if err := cmd.Start(); err != nil {
+		writer.Close()
+		return nil, nil, err
+	}
+	return cmd, writer, nil
+}
+
+// One short-lived PCM stream for an entire series of taps.
 func playKeys(ctx context.Context, device string, bank *samples, hits <-chan hit, simulate bool) error {
 	var m mixer
-	var stream io.WriteCloser
-	var cmd *exec.Cmd
-	defer func() {
-		if stream != nil {
-			stream.Close()
-			cmd.Wait()
-		}
-	}()
 	block := make([]byte, 480*4)
 	for {
 		select {
@@ -209,57 +227,54 @@ func playKeys(ctx context.Context, device string, bank *samples, hits <-chan hit
 		case h := <-hits:
 			m.add(bank, h)
 		}
-		if !simulate {
-			if device == "" {
-				device = "default"
-			}
-			cmd = exec.CommandContext(ctx, "aplay", "-q", "-D", device, "-t", "raw", "-f", "S16_LE", "-c", "2", "-r", "48000", "-B", "60000", "-F", "10000", "-R", "20000")
-			cmd.Stderr = os.Stderr
-			pipe, err := cmd.StdinPipe()
-			if err != nil {
+		if simulate {
+			if err := m.feed(ctx, io.Discard, block, bank, hits, true); err != nil {
 				return err
 			}
-			if err = cmd.Start(); err != nil {
-				pipe.Close()
-				return err
-			}
-			stream = pipe
+			continue
 		}
-		tick := time.NewTicker(10 * time.Millisecond)
-		idle := 0
-		for idle < 400 {
-			if m.mix(block) {
-				idle = 0
-			} else {
-				idle++
-			}
-			if stream != nil {
-				if _, err := stream.Write(block); err != nil {
-					tick.Stop()
-					return fmt.Errorf("live audio: %w", err)
-				}
-			}
-		wait:
-			for {
-				select {
-				case <-ctx.Done():
-					tick.Stop()
-					return nil
-				case h := <-hits:
-					idle = 0
-					m.add(bank, h)
-				case <-tick.C:
-					break wait
-				}
-			}
+		cmd, pipe, err := startKeys(ctx, device)
+		if err != nil {
+			return err
 		}
-		tick.Stop()
-		if stream != nil {
-			stream.Close()
-			stream = nil
-			if err := cmd.Wait(); err != nil {
-				return err
-			}
+		err = m.feed(ctx, pipe, block, bank, hits, device == "null")
+		pipe.Close()
+		waitErr := cmd.Wait()
+		if ctx.Err() != nil {
+			return nil // CommandContext killed the reader, unblocking any pending write.
+		}
+		if err != nil {
+			return err
+		}
+		if waitErr != nil {
+			return waitErr
 		}
 	}
+}
+
+func (m *mixer) feed(ctx context.Context, stream io.Writer, block []byte, bank *samples, hits <-chan hit, unclocked bool) error {
+	// Only simulation and ALSA null lack hardware pacing.
+	var tick *time.Ticker
+	if unclocked {
+		tick = time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+	}
+	for idle := 0; idle < 400 && ctx.Err() == nil; {
+		// We are the sole reader. Mix every tap queued during the last write.
+		for n := len(hits); n > 0; n-- {
+			m.add(bank, <-hits)
+		}
+		if m.mix(block) {
+			idle = 0
+		} else {
+			idle++
+		}
+		if _, err := stream.Write(block); err != nil {
+			return fmt.Errorf("live audio: %w", err)
+		}
+		if tick != nil {
+			<-tick.C
+		}
+	}
+	return nil
 }
