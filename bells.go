@@ -43,7 +43,7 @@ func bellPlan(start time.Time, count int) []BellCue {
 	}
 	for i := 0; i < count; i++ {
 		dt := bellLead + time.Duration(i)*bellGap
-		plan = append(plan, BellCue{start.Add(dt), "B1", i + 1, count})
+		plan = append(plan, BellCue{start.Add(dt), "E2", i + 1, count})
 	}
 	return plan
 }

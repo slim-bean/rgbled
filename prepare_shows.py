@@ -30,10 +30,9 @@ def save(path, mix, wake=WAKE_START):
     print(path.name, len(mix)/RATE, 's, peaks', peak.round(), 'RMS', mix.std(axis=0).round(1))
 
 
-def hours(out):
+def hours(engine, out):
     data = np.fromfile(out / 'mellow.s16le', '<i2').reshape(4, 12 * RATE)
     pads = dict(zip((p[0] for p in prepare_pads.PITCHES), data))
-    toll = read(out / 'toll.wav', 2)
     with (ROOT / 'cues.csv').open() as f:
         cues = list(csv.DictReader(f))
     melody = np.zeros(TOLL)
@@ -45,15 +44,28 @@ def hours(out):
     # 14-second tail in 01.wav for installations missing the optional pad.
     melody *= 660 / melody.std()
     melody[-RATE:] *= np.cos(np.linspace(0, np.pi/2, RATE))**2
-    end = int(cues[-1]['ms_from_start']) * RATE // 1000 + len(toll)
-    mix = np.zeros((end, 2))
-    mix[:TOLL, 1] = melody
+    # Hour audition B: re-strike the same vibrating E2 shell, not the
+    # isolated Colossus pad. Apply the audition fade only after the last hit.
+    hits = []
     for n, cue in enumerate(cues[16:], 1):
-        i = int(cue['ms_from_start']) * RATE // 1000
-        mix[i:i+len(toll)] += toll
-        show = mix[:i+len(toll)].copy()
-        for channel, limit in enumerate((226, 5900)):
-            show[:, channel] = compress(show[:, channel], limit)
+        offset = int(cue['ms_from_start']) / 1000 - TOLL / RATE
+        hits.extend(['--hit', str(offset)])
+        raw = subprocess.check_output([engine, 'render', '-', '--patch', ASSETS / 'mellow-hour.bell',
+                                       '--engine', 'auto', '--seconds', str(offset + 14), *hits])
+        mono = np.frombuffer(raw, '<i2', offset=44).reshape(-1, 2).mean(axis=1)
+        if len(mono) != round((offset + 14) * RATE):
+            raise ValueError('unexpected hourly render length')
+        mono[-RATE:] *= np.cos(np.linspace(0, np.pi/2, RATE))**2
+        sub = prepare_toll.lowpass(mono)
+        if n == 1:
+            # Match the outgoing 400 ms speaker attack and pad bass ceiling
+            # once. Never renormalize the longer series as tails build up.
+            main_gain = 1748 / prepare_pads.attack(mono)
+            sub_gain = 224 / np.max(np.abs(sub))
+        show = np.zeros((TOLL + len(mono), 2))
+        show[:TOLL, 1] = melody
+        show[TOLL:, 0] = compress(sub * sub_gain, 226)
+        show[TOLL:, 1] = compress(mono * main_gain, 5900)
         save(out / f'{n:02}.wav', show)
 
 
@@ -111,12 +123,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--engine', default='bellfoundry')
+    parser.add_argument('--hours-only', action='store_true', help='only rebuild the Mellow bank and Westminster files')
     args = parser.parse_args()
     if args.output.resolve() == ROOT / 'wav':
         parser.error('Do not overwrite the original masters')
     prepare_pads.render(args.engine, args.output, None)
+    hours(args.engine, args.output)
+    if args.hours_only:
+        raise SystemExit(0)
     prepare_toll.render(args.engine, args.output)
-    hours(args.output)
     with tempfile.TemporaryDirectory() as folder:
         temple(args.engine, args.output, Path(folder))
         carol(args.engine, args.output, Path(folder))

@@ -79,7 +79,7 @@ func readToll(path string, skipSeconds int) ([]int16, error) {
 		for i := 0; i < len(pcm); i += 2 {
 			peak = max(peak, int(pcm[i]), -int(pcm[i]))
 		}
-		if peak == 316 { // Colossus: 224 at +3 dB
+		if peak == 316 { // Mellow or Colossus: 224 at +3 dB
 			trim := math.Pow(10, 3.0/20)
 			for i := 0; i < len(pcm); i += 2 {
 				pcm[i] = int16(math.Round(float64(pcm[i]) / trim))
