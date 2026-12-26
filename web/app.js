@@ -206,7 +206,7 @@ $('sub').oninput = () => {
 }
 $('sub').onchange = () => queueSub(0)
 $('subReset').onclick = () => {
-  showSub(-36)
+  showSub(+$('sub').defaultValue)
   queueSub(0)
 }
 for (let i = 1; i <= 12; i++)

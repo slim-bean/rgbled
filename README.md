@@ -31,15 +31,15 @@ Install `mellow.s16le` in `RGBLED_WAV` with mode 0644 and restart `rgbled`. The 
 
 ## Bellfoundry · Colossus hour pad
 
-On **Bells**, the **Subwoofer** slider adjusts only manual Hour toll bass, including a ringing tail. It is shared between remotes and resets to −36 dB on service restart or **Reset**. Range: −48 to −30 dB, in 1 dB steps. Higher settings raise the output above the original calibration; start at −36 and increase gradually. The gain follows the mixer’s overlap limiter. It does not change the main speaker or any performance recordings.
+On **Bells**, the **Subwoofer** slider adjusts only manual Hour toll bass, including a ringing tail. It is shared between remotes and resets to −33 dB on service restart or **Reset**. Range: −48 to −30 dB, in 1 dB steps. The pad WAV stays at −36 dB; the default adds 3 dB once. The gain follows the mixer’s overlap limiter. It does not change the main speaker or any performance recordings.
 
-Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed bell plus phase-matched reinforcement at the 61.7 Hz prime and 30.9 Hz hum. The attack blends in a harder steel strike, adds 5 dB on the sub and 1.2 dB on the main speaker for 400 ms, and eases back to the original Colossus levels by 1.5 seconds. Independent look-ahead gain reduction keeps both outputs under the hardware mix limits. Remove `toll.wav` and restart to restore the original pad. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
+Run `python3 prepare_toll.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` to render `assets/colossus.bell` (Minster B1, steel, Cathedral). Install only `toll.wav` in `RGBLED_WAV` and restart `rgbled`. This is a split-channel DAC mix, not a desktop preview. The sub receives the low-passed bell plus phase-matched reinforcement at the 61.7 Hz prime and 30.9 Hz hum. The attack blends in a harder steel strike, adds 5 dB on the sub and 1.2 dB on the main speaker for 400 ms, and eases back to the original Colossus levels by 1.5 seconds. Independent look-ahead gain reduction keeps both outputs under the hardware mix limits. Without `toll.wav`, the pad uses the 01.wav tail with the show trim removed. Preserve both optional pad files and the local airhorn when refreshing scheduled recordings. The hourly shows still use `01.wav` through `12.wav`.
 
 ## Carol of the Bells · manual only
 
 Bells → Performances → Carol of the Bells plays a 75-second bell choir with register-mapped lighting. The musical source is Mykola Leontovych's public-domain Ukrainian *Shchedryk*, IML 1, Kyiv, 1921, *Vybrani khorovi tvory* ([catalogue](https://imslp.org/wiki/Carol_of_the_Bells_(Leontovych,_Mykola))). This instrumental variation uses synthesized bell timbres, not the later English adaptation or any existing recording.
 
-`prepare_audio.py` includes the carol. To render it alone: `python3 render_carol.py /tmp/tree-mix` (NumPy). Install `carol.wav` alongside the hourly recordings. If editing the music, also copy the generated `carol.json` to `assets/carol.json` before rebuilding Go to keep the LED cues synchronized.
+`prepare_shows.py` renders 22 pitched Mellow shells with shorter sustain for rapid passages. Only the low register feeds the 120 Hz crossover. The renderer checks all 497 strikes against the embedded cues. `python3 render_carol.py /tmp/tree-mix` produces the legacy additive version. If editing the music, also copy the generated `carol.json` to `assets/carol.json` before rebuilding Go to keep the LED cues synchronized.
 
 ## Animation guide
 
@@ -84,9 +84,9 @@ To re-enable, reverse the rename and repeat the last two commands.
 
 ## Optional hourly bells
 
-Build with the command above, not `make build` (which also deploys and restarts the lights without audio settings). Run `python3 prepare_audio.py /tmp/tree-mix` on the build host (Python 3.8+, NumPy and the `rubberband` CLI with the R3 engine). Copy the binary and the resulting `tree-mix/` directory to the Pi. Install `alsa-utils` for `aplay`. Check local time with `date`.
+Build with the command above, not `make build` (which also deploys and restarts the lights without audio settings). Run `python3 prepare_shows.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry` on the build host (Python 3, NumPy). This builds all 12 hours, `bonsho.wav`, `carol.wav`, `toll.wav` and `mellow.s16le`. Install these as readable files alongside the existing custom `airhorn.s16le` and optional `compare.wav`. Keep the previous binary and audio together for rollback. `prepare_audio.py` is the legacy renderer (requires Rubber Band R3) and supplies the optional comparison file. Install `alsa-utils` for `aplay`. Check local time with `date`.
 
-The PCM5102A is wired left to the powered sub (−36 dB), right to the speaker amp (−12 dB). Use the rendered files, not the full-level `wav/` masters, which have opposite channel order. Start at low volume with the sub awake. The second comparison strike adds bass.
+The PCM5102A is wired left to the powered sub (−33 dB for shows, independent of the live slider), right to the speaker amp (−12 dB). Use the rendered files, not the full-level `wav/` masters, which have opposite channel order. Start at low volume with the sub awake. The second comparison strike adds bass.
 
 ```sh
 aplay -L
@@ -98,8 +98,8 @@ sudo env RGBLED_WAV="$PWD/tree-mix" RGBLED_PCM="$DEV" RGBLED_TEST=once ./rgbled
 
 `once` plays the melody and three tolls, then exits. Use `RGBLED_TEST=temple` instead to preview the violet wave and single temple strike. Restart the old LED service afterward. `RGBLED_TEST=1` continues normal operation after the test. For regular service set `RGBLED_WAV` to the absolute audio directory and `RGBLED_PCM` to the device, omitting `RGBLED_TEST`. Unset `RGBLED_WAV` for lights only.
 
-At half past each hour from 7:30 am through 9:30 pm, a single bonshō sounds. `wav/bonsho.wav` is already mixed for the Pi and copied as-is. Its three-second lead includes the sub wake pulse. At the strike a violet wave expands from the center of the spiral over 2.4 seconds. The afterglow follows the bell's 0.34 Hz beating and fades out over the 28-second decay.
+At half past each hour from 7:30 am through 9:30 pm, a single bonshō sounds. The wood-struck 110 Hz Bellfoundry Temple shell retains the 55 Hz sub reinforcement from `wav/bonsho.wav` with the same +3 dB show trim. Its three-second lead includes the sub wake pulse. At the strike a violet wave expands from the center of the spiral over 2.4 seconds. The afterglow follows the bell's 0.34 Hz beating and fades out over the 28-second decay.
 
-The hourly mix keeps the original melody and bass reinforcement. The speaker track crossfades over 35 ms into octave-lower tolls at 20 s. A 750 ms, 200 Hz sub-only wake pulse (−46 dBFS peak, 75 ms fades) starts at 250 ms, just behind the first melody note. No lead time is added. The comparison file doesn't include the pulse or pitch shift.
+The hourly mix uses the Mellow pads for the original 16 chimes, then B1 Colossus at 20 s and every 4.5 s thereafter. Overlapping 14-second tails are limited before applying the +3 dB sub trim. A 750 ms, 200 Hz sub-only wake pulse (−46 dBFS peak, 75 ms fades) starts at 250 ms, just behind the first melody note. No lead time is added. The comparison file doesn't include the pulse or pitch shift.
 
 From 7 am through 10 pm inclusive, local time, the melody starts 20 seconds before the hour so the first toll lands on the hour. Four groups of 45 LEDs follow the melody; the whole string pulses gold for each toll. If the lights lead the audio by 60 ms, set `RGBLED_DELAY=60ms` to compensate. `cues.csv` lists the recording timings.

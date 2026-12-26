@@ -109,7 +109,7 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 }
 func (s *show) setSub(db int) {
 	s.SubDB = db
-	s.subGain.Store(int32(math.Round(unity * math.Pow(10, float64(db-defaultSubDB)/20))))
+	s.subGain.Store(int32(math.Round(unity * math.Pow(10, float64(db-padSubDB)/20))))
 }
 
 func (s *show) announce(now time.Time) {

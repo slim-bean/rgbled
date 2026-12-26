@@ -33,6 +33,18 @@ def reinforce(sub, t, envelope, pitch):
         sub += amplitude * attack * envelope * np.exp(-t / .85) * np.cos(angle + phase)
 
 
+def lowpass(mono):
+    # Bellfoundry tree adapter: two cascaded 120 Hz low-pass sections.
+    alpha = 1 - np.exp(-2 * np.pi * 120 / RATE)
+    low = bass = 0.
+    sub = np.empty_like(mono)
+    for i, sample in enumerate(mono):
+        low += alpha * (sample - low)
+        bass += alpha * (low - bass)
+        sub[i] = bass
+    return sub
+
+
 def render(engine, output):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as tmp:
@@ -54,15 +66,7 @@ def render(engine, output):
         # Same last-second fade as audition D. Leave 1 dB of extra headroom.
         mono[-RATE:] *= np.cos(np.linspace(0, np.pi / 2, RATE))**2
         mono *= 10**(-1 / 20)
-        # Bellfoundry tree adapter: two cascaded 120 Hz low-pass sections.
-        # Reinforcement is applied on the sub channel only, after filtering.
-        alpha = 1 - np.exp(-2 * np.pi * 120 / RATE)
-        low = bass = 0.
-        sub = np.empty_like(mono)
-        for i, sample in enumerate(mono):
-            low += alpha * (sample - low)
-            bass += alpha * (low - bass)
-            sub[i] = bass
+        sub = lowpass(mono)
         mix = np.column_stack((sub * SUB_GAIN, mono * MAIN_GAIN))
         # Hold the attack boost for 400 ms, then ease back in dB over 1.1 s.
         mix[:len(t)] *= 10**(envelope[:, None] * [5.0, 1.2] / 20)  # sub, main

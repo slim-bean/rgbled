@@ -72,6 +72,20 @@ func readToll(path string, skipSeconds int) ([]int16, error) {
 	if err = binary.Read(f, le, pcm); err != nil {
 		return nil, err
 	}
+	// Only the new 01.wav has the +3 dB show trim baked in. Undo it
+	// before applying live gain; legacy tails and toll.wav peak at <=226.
+	if skipSeconds == 20 {
+		peak := 0
+		for i := 0; i < len(pcm); i += 2 {
+			peak = max(peak, int(pcm[i]), -int(pcm[i]))
+		}
+		if peak == 316 { // Colossus: 224 at +3 dB
+			trim := math.Pow(10, 3.0/20)
+			for i := 0; i < len(pcm); i += 2 {
+				pcm[i] = int16(math.Round(float64(pcm[i]) / trim))
+			}
+		}
+	}
 	for i := 0; i < len(pcm); i += 2 {
 		if pcm[i] < -226 || pcm[i] > 226 || pcm[i+1] < -6000 || pcm[i+1] > 6000 {
 			return nil, fmt.Errorf("%s exceeds calibrated levels; check channel order and gain", path)
@@ -145,7 +159,8 @@ type voice struct {
 }
 
 const (
-	defaultSubDB = -36 // already baked into the calibrated toll file
+	padSubDB     = -36 // already baked into the calibrated toll file
+	defaultSubDB = -33
 	unity        = 1 << 14
 )
 

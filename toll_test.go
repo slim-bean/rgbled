@@ -31,6 +31,10 @@ func TestIsolatedToll(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	fixture("01.wav", 20, 316)
+	if pcm, err := loadToll(dir); err != nil || pcm[0] != 224 {
+		t.Fatalf("show trim not removed: %v", err)
+	}
 	fixture("01.wav", 20, 50)
 	for _, want := range []int16{50, 120} {
 		if want == 120 {
@@ -70,7 +74,7 @@ func TestTollPad(t *testing.T) {
 func TestLiveSubTrim(t *testing.T) {
 	s := simulation()
 	defer s.stop()
-	if s.SubDB != -36 || s.subGain.Load() != unity {
+	if s.SubDB != -33 || 224*s.subGain.Load()/unity != 316 {
 		t.Fatal("unexpected initial subwoofer level")
 	}
 	var bank samples

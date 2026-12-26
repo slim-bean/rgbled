@@ -1,9 +1,32 @@
 package main
 
 import (
+	"encoding/csv"
+	"os"
+	"strconv"
 	"testing"
 	"time"
 )
+
+func TestShowCues(t *testing.T) {
+	f, err := os.Open("cues.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	start := time.Now()
+	plan := bellPlan(start, 12)
+	if err != nil || len(rows) != len(plan)+1 {
+		t.Fatalf("unexpected cue sheet: %v", err)
+	}
+	for i, cue := range plan {
+		row := rows[i+1]
+		if row[2] != strconv.FormatInt(cue.At.Sub(start).Milliseconds(), 10) || row[3] != cue.Note {
+			t.Fatalf("recording cue %v differs from LED cue %+v", row, cue)
+		}
+	}
+}
 
 func TestClock(t *testing.T) {
 	for h := 0; h < 24; h++ {
