@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"sync/atomic"
 	"time"
 
 	led "github.com/aggronerd/rpio-apa102"
@@ -51,6 +52,7 @@ type output struct {
 }
 type show struct {
 	recordedHorn bool
+	subGain      atomic.Int32
 	state
 	*remote
 	out                                 output
@@ -74,6 +76,7 @@ type show struct {
 
 func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
+	s.setSub(defaultSubDB)
 	if clock.WavDir != "" && !sim {
 		var err error
 		if e := loadMelody(clock.WavDir, &s.bank); e == nil {
@@ -104,6 +107,11 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	}
 	return s
 }
+func (s *show) setSub(db int) {
+	s.SubDB = db
+	s.subGain.Store(int32(math.Round(unity * math.Pow(10, float64(db-defaultSubDB)/20))))
+}
+
 func (s *show) announce(now time.Time) {
 	s.Now = now.UnixMilli()
 	s.Local = now.Format(time.RFC3339)
@@ -182,7 +190,7 @@ func (s *show) strike(h hit, now time.Time) int {
 		done, hits := make(chan error, 1), make(chan hit, 8)
 		s.hits = hits
 		s.done = done
-		go func() { done <- playKeys(ctx, s.clock.Device, &s.bank, hits, s.sim) }()
+		go func() { done <- playKeys(ctx, s.clock.Device, &s.bank, hits, s.sim, &s.subGain) }()
 	}
 	select {
 	case s.hits <- h:
@@ -245,6 +253,11 @@ func (s *show) handle(a action, now time.Time) int {
 			return 409
 		}
 		s.Pending = &performance{a.Kind, a.Count, start.UnixMilli(), start.Add(lead).UnixMilli(), "manual"}
+	case "sub":
+		if a.SubDB == nil || *a.SubDB < -48 || *a.SubDB > -30 {
+			return 400
+		}
+		s.setSub(*a.SubDB)
 	case "stop":
 		s.stop()
 		s.Error = ""

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -142,9 +143,17 @@ type voice struct {
 	stereo   bool
 	horn     bool
 }
+
+const (
+	defaultSubDB = -36 // already baked into the calibrated toll file
+	unity        = 1 << 14
+)
+
 type mixer struct {
 	voices [4]voice
 	next   int
+	level  *atomic.Int32
+	gain   int
 }
 
 func (m *mixer) add(bank *samples, h hit) {
@@ -163,6 +172,13 @@ func (m *mixer) add(bank *samples, h hit) {
 }
 func (m *mixer) mix(block []byte) bool {
 	clear(block)
+	target := unity
+	if m.level != nil {
+		target = int(m.level.Load())
+	}
+	if m.gain == 0 {
+		m.gain = target
+	}
 	active := false
 	for i := 0; i < len(block); i += 4 {
 		total, sub := 0, 0
@@ -183,10 +199,17 @@ func (m *mixer) mix(block []byte) bool {
 			total += sample
 			v.pcm = v.pcm[1:]
 		}
-		// Bound repeated strikes independently on the sub and speaker.
-		binary.LittleEndian.PutUint16(block[i:], uint16(int16(max(-226, min(226, sub)))))
+		// Limit stacked tolls before trim. Ramp live changes over one 10 ms
+		// block so the waveform doesn't jump. At +6 dB peak is at most 451.
+		gain := target
+		if m.gain != target {
+			gain = m.gain + (target-m.gain)*(i+4)/len(block)
+		}
+		sub = max(-226, min(226, sub)) * gain / unity
+		binary.LittleEndian.PutUint16(block[i:], uint16(int16(sub)))
 		binary.LittleEndian.PutUint16(block[i+2:], uint16(int16(max(-6000, min(6000, total)))))
 	}
+	m.gain = target
 	return active
 }
 
@@ -217,8 +240,8 @@ func startKeys(ctx context.Context, device string) (*exec.Cmd, *os.File, error) 
 }
 
 // One short-lived PCM stream for an entire series of taps.
-func playKeys(ctx context.Context, device string, bank *samples, hits <-chan hit, simulate bool) error {
-	var m mixer
+func playKeys(ctx context.Context, device string, bank *samples, hits <-chan hit, simulate bool, level *atomic.Int32) error {
+	m := mixer{level: level}
 	block := make([]byte, 480*4)
 	for {
 		select {

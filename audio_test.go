@@ -57,7 +57,7 @@ func TestStopBlockedKeys(t *testing.T) {
 	hits := make(chan hit, 1)
 	hits <- hit{0, 127}
 	done := make(chan error, 1)
-	go func() { done <- playKeys(ctx, "test", &samples{}, hits, false) }()
+	go func() { done <- playKeys(ctx, "test", &samples{}, hits, false, nil) }()
 	select {
 	case err := <-done:
 		t.Fatalf("player ended early: %v", err)
@@ -109,7 +109,7 @@ func TestSilentALSA(t *testing.T) {
 	}
 	hits := make(chan hit, 4)
 	done := make(chan error, 1)
-	go func() { done <- playKeys(ctx, "null", &bank, hits, false) }()
+	go func() { done <- playKeys(ctx, "null", &bank, hits, false, nil) }()
 	for pad := range bank[:tollPad] {
 		hits <- hit{pad, 90}
 		time.Sleep(80 * time.Millisecond)

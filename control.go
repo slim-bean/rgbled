@@ -41,6 +41,7 @@ type state struct {
 	Hold    string       `json:"hold"`
 	Until   int64        `json:"until_ms"`
 	Lights  bool         `json:"lights"`
+	SubDB   int          `json:"sub_db"`
 	Playing *performance `json:"playing"`
 	Pending *performance `json:"pending"`
 	Next    *performance `json:"next"`
@@ -56,6 +57,7 @@ type action struct {
 	Delay    int    `json:"delay_ms,omitempty"`
 	Note     string `json:"note,omitempty"`
 	Velocity *int   `json:"velocity,omitempty"`
+	SubDB    *int   `json:"sub_db,omitempty"`
 	Local    string `json:"local_time,omitempty"`
 }
 type request struct {

@@ -14,6 +14,7 @@ function toast(text) {
 }
 function connection(ok) {
   connected = ok
+  $('sub').disabled = $('subReset').disabled = !ok || !Number.isInteger(state?.sub_db)
   $('status').textContent = ok ? 'Live' : 'Reconnecting'
   $('status').classList.toggle('online', ok)
 }
@@ -77,6 +78,7 @@ function update(s) {
   }
   if (s.error && s.error !== state?.error) toast('Audio failed: ' + s.error)
   state = s
+  if (!subPending && !subTimer && Number.isInteger(s.sub_db)) showSub(s.sub_db)
   connection(true)
   const iso = s.local_time,
     hr = iso.slice(11, 13),
@@ -176,6 +178,37 @@ $$('[data-tab]').forEach(
 $('shuffle').onclick = () => send('effect', { effect: 'shuffle' })
 $('stop').onclick = () => send('stop')
 $('velocity').oninput = () => ($('value').textContent = $('velocity').value)
+let subPending = false, subTimer
+function showSub(db) {
+  $('sub').value = db
+  $('sub').setAttribute('aria-valuetext', `${db} decibels`)
+  $('subValue').textContent = `−${Math.abs(db)} dB`
+}
+// Coalesce slider motion. Keep only one command in flight so slow Wi-Fi
+// cannot deliver an earlier, louder setting after the final one.
+async function sendSub() {
+  subTimer = null
+  if (subPending) return
+  subPending = true
+  const db = +$('sub').value
+  const ok = await send('sub', { sub_db: db })
+  subPending = false
+  if (+$('sub').value !== db) queueSub(0)
+  else if (!ok) showSub(state.sub_db)
+}
+function queueSub(delay) {
+  clearTimeout(subTimer)
+  subTimer = setTimeout(sendSub, delay)
+}
+$('sub').oninput = () => {
+  showSub(+$('sub').value)
+  queueSub(120)
+}
+$('sub').onchange = () => queueSub(0)
+$('subReset').onclick = () => {
+  showSub(-36)
+  queueSub(0)
+}
 for (let i = 1; i <= 12; i++)
   $('count').add(new Option(`${i} strike${i === 1 ? '' : 's'}`, i))
 $$('[data-kind]').forEach(

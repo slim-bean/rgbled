@@ -67,6 +67,38 @@ func TestTollPad(t *testing.T) {
 	}
 }
 
+func TestLiveSubTrim(t *testing.T) {
+	s := simulation()
+	defer s.stop()
+	if s.SubDB != -36 || s.subGain.Load() != unity {
+		t.Fatal("unexpected initial subwoofer level")
+	}
+	var bank samples
+	for i := 0; i < 480*4; i++ {
+		bank[tollPad] = append(bank[tollPad], 224, -1900)
+	}
+	m := mixer{level: &s.subGain}
+	m.add(&bank, hit{tollPad, 127})
+	buf := make([]byte, 480*4)
+	prev := 224
+	for _, tc := range []struct{ db, want int }{{-36, 224}, {-30, 446}, {-48, 56}, {-36, 224}} {
+		if s.handle(action{Op: "sub", SubDB: &tc.db}, time.Now()) != 202 || s.SubDB != tc.db {
+			t.Fatalf("setting %d dB", tc.db)
+		}
+		m.mix(buf)
+		for i := 0; i < len(buf); i += 4 {
+			v := int(binary.LittleEndian.Uint16(buf[i:]))
+			if v-prev > 1 || prev-v > 1 || int16(binary.LittleEndian.Uint16(buf[i+2:])) != -1900 {
+				t.Fatalf("discontinuity or changed main at %d", i)
+			}
+			prev = v
+		}
+		if prev != tc.want {
+			t.Fatalf("%d dB: got %d, want %d", tc.db, prev, tc.want)
+		}
+	}
+}
+
 func TestTollMix(t *testing.T) {
 	var bank samples
 	bank[tollPad] = []int16{200, -5500, -200, 5500}

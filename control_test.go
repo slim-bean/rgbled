@@ -161,6 +161,8 @@ func TestSignalStream(t *testing.T) {
 		path, body string
 		want       int
 	}{
+		{"sub", `{}`, 400}, {"sub", `{"sub_db":-29}`, 400}, {"sub", `{"sub_db":-49}`, 400},
+		{"sub", `{"sub_db":-34.5}`, 400}, {"sub", `{"sub_db":-30}`, 202},
 		{"effect", `{"effect":"hearth","seconds":90}`, 202}, {"effect", `{"effect":"invalid"}`, 400}, {"play", `{"kind":"hourly","count":13}`, 400}, {"strike", `{"note":"G#4","velocity":128}`, 400}, {"stop", "null", 400}, {"stop", `{} {}`, 400}, {"signal", `{"local_time":"2026-12-25T18:00:00-05:00"}`, 202},
 	} {
 		r, err := client.Post(server.URL+api+tc.path, "application/json", strings.NewReader(tc.body))

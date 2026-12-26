@@ -373,8 +373,25 @@ input[type='range'] {
   flex: 1;
   height: 44px;
 }
+#bells > .row label {
+  width: 78px;
+}
 output {
-  width: 32px;
+  width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#subValue, #subReset {
+  color: var(--gold);
+}
+.sub-help {
+  margin-top: -6px;
+}
+#subReset {
+  background: transparent;
+  border: none;
+  padding: 0 4px;
 }
 .check {
   font-size: 14px;
