@@ -15,7 +15,7 @@ RGBLED_SIMULATE=1 RGBLED_HTTP=127.0.0.1:8080 go run .
 # Open http://127.0.0.1:8080/ and use the local API.
 ```
 
-HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR and DNS name). Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward this unauthenticated service. For an optional reverse proxy set both `RGBLED_PROXY_HOST` and `RGBLED_PROXY_IP` (the TCP peer the Pi sees, not the frontend VIP). Update the IP if the proxy moves nodes. Preserve Host, set X-Forwarded-Proto, append the client to X-Forwarded-For and disable buffering on `/api/v1/events`. Restrict clients at the proxy: the Pi sees private cluster addresses, not necessarily the original IP.
+HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR and DNS name). Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward this unauthenticated service. For an optional reverse proxy set both `RGBLED_PROXY_HOST` and `RGBLED_PROXY_IP` (a single IPv4 address or CIDR within `RGBLED_LAN`). The deployed configuration template trusts proxy nodes in `172.20.46.0/24`, not the frontend VIP. Preserve Host, set X-Forwarded-Proto, append the client to X-Forwarded-For and disable buffering on `/api/v1/events`. Restrict clients at the proxy: the Pi sees private cluster addresses, not necessarily the original IP.
 
 ## Carol of the Bells · manual only
 

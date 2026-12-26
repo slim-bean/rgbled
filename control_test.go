@@ -110,7 +110,7 @@ func TestAPIBoundaries(t *testing.T) {
 func TestProxy(t *testing.T) {
 	r := newRemote()
 	r.proxyHost = "tree.test"
-	r.proxyIP = netip.MustParseAddr("172.20.1.1")
+	r.proxyNet = netip.MustParsePrefix("172.20.1.0/24")
 	h := r.handler(netip.MustParsePrefix("172.20.0.0/16"), "pi.test")
 	for _, tc := range []struct {
 		peer, host, xff, origin string
@@ -122,7 +122,8 @@ func TestProxy(t *testing.T) {
 		{"172.20.1.1", "tree.test", "172.20.3.5, 192.0.2.1", "", 403},
 		{"172.20.1.1", "tree.test", "", "", 403},
 		{"172.20.1.1", "pi.test", "172.20.3.5", "", 403},
-		{"172.20.1.2", "tree.test", "172.20.3.5", "", 403},
+		{"172.20.1.254", "tree.test", "172.20.3.5", "", 200},
+		{"172.20.2.1", "tree.test", "172.20.3.5", "", 403},
 	} {
 		q := httptest.NewRequest("GET", "http://"+tc.host+"/", nil)
 		q.RemoteAddr = tc.peer + ":1234"

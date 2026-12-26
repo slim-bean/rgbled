@@ -68,7 +68,7 @@ type request struct {
 // stall SPI or audio: disconnect it and let EventSource reconnect for a snapshot.
 type remote struct {
 	proxyHost string
-	proxyIP   netip.Addr
+	proxyNet  netip.Prefix
 	commands  chan request
 	mu        sync.Mutex
 	snapshot  []byte
@@ -219,7 +219,7 @@ func (r *remote) handler(lan netip.Prefix, host string) http.Handler {
 		validHost := h == "localhost" || addr.IsLoopback() || lan.Contains(addr) || (host != "" && strings.EqualFold(h, host))
 		scheme := "http"
 		forwarded := q.Header.Values("X-Forwarded-For")
-		if r.proxyIP.IsValid() && ip == r.proxyIP && strings.EqualFold(h, r.proxyHost) {
+		if r.proxyNet.Contains(ip) && strings.EqualFold(h, r.proxyHost) {
 			// Trust only the last hop added by this proxy. Kubernetes may
 			// masquerade the client as a private cluster IP, so the proxy
 			// itself must restrict ingress to the home network.
@@ -256,11 +256,15 @@ func (r *remote) serve(ctx context.Context, addr, network, host, proxyIP, proxyH
 		}
 	}
 	if proxyIP != "" || proxyHost != "" {
-		ip, err := netip.ParseAddr(proxyIP)
-		if err != nil || !lan.Contains(ip) || proxyHost == "" {
-			return fmt.Errorf("invalid proxy IP or host")
+		// Preserve the original single-address configuration as a /32.
+		if !strings.Contains(proxyIP, "/") {
+			proxyIP += "/32"
 		}
-		r.proxyIP, r.proxyHost = ip, proxyHost
+		prefix, err := netip.ParsePrefix(proxyIP)
+		if err != nil || prefix.Bits() < lan.Bits() || !lan.Contains(prefix.Addr()) || proxyHost == "" {
+			return fmt.Errorf("invalid proxy IP, subnet or host")
+		}
+		r.proxyNet, r.proxyHost = prefix.Masked(), proxyHost
 	}
 	ln, err := net.Listen("tcp4", addr)
 	if err != nil {
