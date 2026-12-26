@@ -71,6 +71,42 @@ func loadToll(dir string) ([]int16, error) {
 	return pcm, nil
 }
 
+const padFrames = 12 * 48000
+
+// One bank file keeps a partial installation from mixing old and new voices.
+// It contains four mono, speaker-calibrated strikes in noteNames order.
+func loadMelody(dir string, bank *samples) error {
+	f, err := os.Open(filepath.Join(dir, "mellow.s16le"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !st.Mode().IsRegular() || st.Size() != tollPad*padFrames*2 {
+		return fmt.Errorf("expected four 12-second Bellfoundry pads")
+	}
+	var pads [tollPad][]int16
+	for i := range pads {
+		pcm := make([]int16, padFrames)
+		if err := binary.Read(f, binary.LittleEndian, pcm); err != nil {
+			return err
+		}
+		peak := 0
+		for _, v := range pcm {
+			peak = max(peak, int(v), -int(v))
+		}
+		if peak == 0 || peak > 4000 {
+			return fmt.Errorf("invalid %s peak %d; run prepare_pads.py", noteNames[i], peak)
+		}
+		pads[i] = pcm
+	}
+	copy(bank[:tollPad], pads[:])
+	return nil
+}
+
 func makeSamples() (bank samples) {
 	bank[airhornPad] = airhorn()
 	gain := math.Pow(10, -12.0/20)

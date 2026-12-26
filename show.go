@@ -76,6 +76,11 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
 	if clock.WavDir != "" && !sim {
 		var err error
+		if e := loadMelody(clock.WavDir, &s.bank); e == nil {
+			log.Print("Loaded Bellfoundry Mellow pads (4 x 12s)")
+		} else if !os.IsNotExist(e) {
+			log.Printf("Falling back to original melody pads: %v", e)
+		}
 		if horn, e := loadAirhorn(clock.WavDir); e == nil {
 			s.bank[airhornPad] = horn
 			s.recordedHorn = true

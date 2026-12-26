@@ -1,0 +1,16 @@
+# Bellfoundry 2
+# Evergreen E4 · Mellow
+profile=carillon
+mallet=wood
+velocity=2.75
+seed=2013
+decay=1.36
+split=0.95
+damping=0.44
+height=0.98
+angle=3
+pitch=329.627557
+alloy=bronze
+modes=2048
+space=dry
+family=all

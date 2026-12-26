@@ -6,7 +6,7 @@ A Raspberry Pi Zero W drives 180 Adafruit DotStars wrapped in a spiral around th
 
 Open `https://tree.edjusted.com/` on home Wi-Fi (or `http://rgbled.edjusted.com:8080/` directly). No username or password is required. Anyone on the configured LAN can operate the lights and audio. The picture is driven by live RGB frames, not a camera. Tap a tile after choosing a hold duration; **Shuffle** releases it. **Bells** has four melody pads, a deep **Hour toll** pad, a **DJ airhorn** pad, velocity, manual performances and an optional 60-second lead for listeners. **Clock** broadcasts a time of day without changing the system clock. All tabs control the same tree.
 
-For physical button and Pixel64 integrations see the [v1 wire protocol](docs/control-api.md). The event stream is a publisher, not a BLE driver. Pixel64 must subscribe to react to manual signals. Scheduled chimes take priority over live play; the New Year's countdown owns the display exclusively during its finale. The single-note sample is the first E4 from the supplied `wav/03.wav`, pitched into a four-note bank at startup. Those four melody notes use only the main speaker. The fifth pad plays just the last 14 seconds of the rendered `01.wav`, including its subwoofer channel and a whole-tree gold flash. It skips the melody and wake-up pulse for immediate response, so a sleeping sub may miss the first attack. The manual DJ airhorn uses the main speaker only. Repeated taps restart the blast. For a custom recording, run `python3 prepare_airhorn.py input.mp3 /tmp/airhorn.s16le` on the host (FFmpeg and NumPy), copy the resulting file into the Pi's `RGBLED_WAV` directory and restart `rgbled`. The pink and orange sweeps follow the recording's energy. Keep this local asset when replacing the audio directory; it isn't in Git. Without it the synth plays two short blasts and a longer one.
+For physical button and Pixel64 integrations see the [v1 wire protocol](docs/control-api.md). The event stream is a publisher, not a BLE driver. Pixel64 must subscribe to react to manual signals. Scheduled chimes take priority over live play; the New Year's countdown owns the display exclusively during its finale. The four melody pads use separate 12-second Bellfoundry strikes on the main speaker only. If the optional bank is missing or invalid, all four revert to the original short E4 from `wav/03.wav`, resampled at startup. The fifth pad plays just the last 14 seconds of the rendered `01.wav`, including its subwoofer channel and a whole-tree gold flash. It skips the melody and wake-up pulse for immediate response, so a sleeping sub may miss the first attack. The manual DJ airhorn uses the main speaker only. Repeated taps restart the blast. For a custom recording, run `python3 prepare_airhorn.py input.mp3 /tmp/airhorn.s16le` on the host (FFmpeg and NumPy), copy the resulting file into the Pi's `RGBLED_WAV` directory and restart `rgbled`. The pink and orange sweeps follow the recording's energy. Keep this local asset when replacing the audio directory; it isn't in Git. Without it the synth plays two short blasts and a longer one.
 
 Local development, no hardware, sound or LAN access required (Go 1.22+):
 
@@ -16,6 +16,16 @@ RGBLED_SIMULATE=1 RGBLED_HTTP=127.0.0.1:8080 go run .
 ```
 
 HTTP is off unless `RGBLED_HTTP` is set. For LAN use, adapt `deploy/remote.conf` (trusted IPv4 CIDR and DNS name). Install the drop-in alongside `bells.conf`, `sudo systemctl daemon-reload` and `sudo systemctl restart rgbled`. To turn off only the remote, disable `remote.conf` the same way as `bells.conf` below. Do not port-forward this unauthenticated service. For an optional reverse proxy set both `RGBLED_PROXY_HOST` and `RGBLED_PROXY_IP` (a single IPv4 address or CIDR within `RGBLED_LAN`). The deployed configuration template trusts proxy nodes in `172.20.46.0/24`, not the frontend VIP. Preserve Host, set X-Forwarded-Proto, append the client to X-Forwarded-For and disable buffering on `/api/v1/events`. Restrict clients at the proxy: the Pi sees private cluster addresses, not necessarily the original IP.
+
+## Bellfoundry · Mellow pads
+
+Build [Bellfoundry](https://github.com/slim-bean/bellfoundry) on the desktop (tested at `09b56a5`). Use Python 3 and NumPy to render the audition C recipe in `assets/mellow.bell` at each of the four pitches, not by changing the playback speed of E4:
+
+```sh
+python3 prepare_pads.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry --previews /tmp/pad-previews
+```
+
+Install `mellow.s16le` in `RGBLED_WAV` with mode 0644 and restart `rgbled`. The file is four concatenated mono 48 kHz signed little-endian 16-bit strikes in B3, E4, F#4, G#4 order. The first 400 ms RMS matches the original E4 before the −12 dB speaker trim. Keep this file alongside the custom airhorn when rebuilding the audio directory. The optional preview WAVs are **desktop only**, not calibrated for the Pi. Remove the bank and restart to restore the original pads. The four-voice limit, LED flashes and scheduled recordings are independent of the new samples.
 
 ## Carol of the Bells · manual only
 

@@ -14,7 +14,7 @@ func TestSilentALSA(t *testing.T) {
 	if dir == "" {
 		t.Skip("set RGBLED_CHECK_WAV to the rendered directory on an ALSA host")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 	clock := TreeBells{Device: "null", WavDir: dir}
 	if err := clock.Play(ctx, 3); err != nil {
@@ -27,6 +27,9 @@ func TestSilentALSA(t *testing.T) {
 		t.Fatal(err)
 	}
 	bank := makeSamples()
+	if err := loadMelody(dir, &bank); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	toll, err := loadToll(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -45,8 +48,9 @@ func TestSilentALSA(t *testing.T) {
 		time.Sleep(80 * time.Millisecond)
 	}
 	hits <- hit{airhornPad, 96}
-	// Include a second press after the four-second stream idle timeout.
-	time.Sleep(time.Duration(len(bank[airhornPad]))*time.Second/48000 + 4500*time.Millisecond)
+	// Wait for all remaining tails, then for the four-second stream idle timeout.
+	longest := max(len(bank[airhornPad]), len(bank[1]))
+	time.Sleep(time.Duration(longest)*time.Second/48000 + 4500*time.Millisecond)
 	hits <- hit{tollPad, 110}
 	time.Sleep(250 * time.Millisecond)
 	select {
