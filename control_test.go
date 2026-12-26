@@ -107,6 +107,36 @@ func TestAPIBoundaries(t *testing.T) {
 		}
 	}
 }
+func TestProxy(t *testing.T) {
+	r := newRemote()
+	r.proxyHost = "tree.test"
+	r.proxyIP = netip.MustParseAddr("172.20.1.1")
+	h := r.handler(netip.MustParsePrefix("172.20.0.0/16"), "pi.test")
+	for _, tc := range []struct {
+		peer, host, xff, origin string
+		want                    int
+	}{
+		{"172.20.1.1", "tree.test", "172.20.3.5", "https://tree.test", 200},
+		{"172.20.1.1", "tree.test", "10.42.9.0", "https://tree.test", 200},
+		{"172.20.1.1", "tree.test", "172.20.3.5", "https://other.test", 403},
+		{"172.20.1.1", "tree.test", "172.20.3.5, 192.0.2.1", "", 403},
+		{"172.20.1.1", "tree.test", "", "", 403},
+		{"172.20.1.1", "pi.test", "172.20.3.5", "", 403},
+		{"172.20.1.2", "tree.test", "172.20.3.5", "", 403},
+	} {
+		q := httptest.NewRequest("GET", "http://"+tc.host+"/", nil)
+		q.RemoteAddr = tc.peer + ":1234"
+		q.Header.Set("Origin", tc.origin)
+		q.Header.Set("X-Forwarded-For", tc.xff)
+		q.Header.Set("X-Forwarded-Proto", "https")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, q)
+		if w.Code != tc.want {
+			t.Errorf("%v: %d", tc, w.Code)
+		}
+	}
+}
+
 func TestSignalStream(t *testing.T) {
 	s := simulation()
 	ctx, cancel := context.WithCancel(context.Background())

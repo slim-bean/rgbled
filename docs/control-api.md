@@ -1,6 +1,6 @@
 # Tree remote · v1
 
-Base URL on the shared Pi: `http://127.0.0.1:8080/api/v1`. On the trusted home LAN replace `127.0.0.1` with `rgbled.edjusted.com`. HTTP/1.1, JSON, keep-alive. No BLE or GPIO ownership required. No credentials required for loopback or configured LAN clients. Anyone on the allowed subnet can control playback. HTTP is cleartext; use only on trusted networks, never forward this port to the Internet. No CORS or proxy support.
+Base URL on the shared Pi: `http://127.0.0.1:8080/api/v1`. On the trusted home LAN replace `127.0.0.1` with `rgbled.edjusted.com`. HTTP/1.1, JSON, keep-alive. No BLE or GPIO ownership required. No credentials required for loopback or configured LAN clients. Anyone on the allowed subnet can control playback. HTTP is cleartext; use only on trusted networks, never forward this port to the Internet. No cross-origin browser access. The configured home reverse proxy also serves `https://tree.edjusted.com/api/v1` with the same API, including SSE. Keep the proxy internal: the server sees the proxy's private upstream hop rather than the original client.
 
 The [Python example](../examples/tree_remote.py) has no dependencies. Run `python3 examples/tree_remote.py listen` for a read-only subscriber, or `python3 examples/tree_remote.py E4 --velocity 80` to ring one note. HTTP and event handlers live in `control.go`; the single display/audio owner in `show.go` serializes commands.
 

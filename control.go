@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +67,8 @@ type request struct {
 // The display loop is the sole command consumer. A slow SSE reader must never
 // stall SPI or audio: disconnect it and let EventSource reconnect for a snapshot.
 type remote struct {
+	proxyHost string
+	proxyIP   netip.Addr
 	commands  chan request
 	mu        sync.Mutex
 	snapshot  []byte
@@ -126,6 +127,7 @@ func (r *remote) events(w http.ResponseWriter, req *http.Request) {
 	r.mu.Unlock()
 	defer func() { r.mu.Lock(); delete(r.listeners, ch); r.mu.Unlock() }()
 	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
 	rc := http.NewResponseController(w)
 	for {
 		select {
@@ -215,16 +217,28 @@ func (r *remote) handler(lan netip.Prefix, host string) http.Handler {
 		addr, _ := netip.ParseAddr(h)
 		allowed := ip.IsLoopback() || lan.Contains(ip)
 		validHost := h == "localhost" || addr.IsLoopback() || lan.Contains(addr) || (host != "" && strings.EqualFold(h, host))
-		if !allowed || !validHost || q.Header.Get("X-Forwarded-For") != "" || q.Header.Get("Forwarded") != "" {
+		scheme := "http"
+		forwarded := q.Header.Values("X-Forwarded-For")
+		if r.proxyIP.IsValid() && ip == r.proxyIP && strings.EqualFold(h, r.proxyHost) {
+			// Trust only the last hop added by this proxy. Kubernetes may
+			// masquerade the client as a private cluster IP, so the proxy
+			// itself must restrict ingress to the home network.
+			if len(forwarded) != 0 {
+				chain := forwarded[len(forwarded)-1]
+				client, err := netip.ParseAddr(strings.TrimSpace(chain[strings.LastIndexByte(chain, ',')+1:]))
+				scheme = q.Header.Get("X-Forwarded-Proto")
+				validHost = err == nil && client.Unmap().IsPrivate() && (scheme == "http" || scheme == "https")
+			}
+		} else if len(forwarded) != 0 || q.Header.Get("Forwarded") != "" {
+			validHost = false
+		}
+		if !allowed || !validHost {
 			http.Error(w, "private network only", 403)
 			return
 		}
-		if origin := q.Header.Get("Origin"); origin != "" {
-			u, err := url.Parse(origin)
-			if err != nil || u.Host != q.Host || u.Scheme != "http" {
-				http.Error(w, "origin rejected", 403)
-				return
-			}
+		if origin := q.Header.Get("Origin"); origin != "" && !strings.EqualFold(origin, scheme+"://"+q.Host) {
+			http.Error(w, "origin rejected", 403)
+			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -232,7 +246,7 @@ func (r *remote) handler(lan netip.Prefix, host string) http.Handler {
 		mux.ServeHTTP(w, q)
 	})
 }
-func (r *remote) serve(ctx context.Context, addr, network, host string) error {
+func (r *remote) serve(ctx context.Context, addr, network, host, proxyIP, proxyHost string) error {
 	var lan netip.Prefix
 	if network != "" {
 		var err error
@@ -240,6 +254,13 @@ func (r *remote) serve(ctx context.Context, addr, network, host string) error {
 		if err != nil || !lan.Addr().Is4() || !lan.Masked().Addr().IsPrivate() || lan.Bits() < 16 {
 			return fmt.Errorf("invalid private RGBLED_LAN %q", network)
 		}
+	}
+	if proxyIP != "" || proxyHost != "" {
+		ip, err := netip.ParseAddr(proxyIP)
+		if err != nil || !lan.Contains(ip) || proxyHost == "" {
+			return fmt.Errorf("invalid proxy IP or host")
+		}
+		r.proxyIP, r.proxyHost = ip, proxyHost
 	}
 	ln, err := net.Listen("tcp4", addr)
 	if err != nil {

@@ -57,7 +57,7 @@ func main() {
 		return
 	}
 	if addr := os.Getenv("RGBLED_HTTP"); addr != "" {
-		if err := remote.serve(ctx, addr, os.Getenv("RGBLED_LAN"), os.Getenv("RGBLED_HOST")); err != nil {
+		if err := remote.serve(ctx, addr, os.Getenv("RGBLED_LAN"), os.Getenv("RGBLED_HOST"), os.Getenv("RGBLED_PROXY_IP"), os.Getenv("RGBLED_PROXY_HOST")); err != nil {
 			log.Printf("remote unavailable: %v", err)
 		}
 	}
