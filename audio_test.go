@@ -95,6 +95,13 @@ func TestSilentALSA(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if c, err := loadSATB(dir); err == nil {
+		if err := clock.playChoir(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	bank := makeSamples()
 	if err := loadMelody(dir, &bank); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)

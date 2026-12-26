@@ -53,6 +53,10 @@ The third button plays a new 77.17-second bell interpretation of Leontovych’s 
 
 Run `python3 prepare_shchedryk.py /tmp/tree-mix --engine ../bellfoundry/build/bellfoundry`. Compare the generated `shchedryk.json` with `assets/shchedryk.json` (milliseconds, voice 0–3, strength). Install `shchedryk.wav` alongside `carol.wav` and `cathedral.wav`, rebuilding with matching embedded cues if they change.
 
+### Shchedryk · SATB Edition · local only
+
+The fourth button appears when `satb.wav` and `satb.json` are installed together in `RGBLED_WAV` at startup. Preserve both files on refresh. This 75-second bell adaptation uses the supplied Ben Kwong SATB edition of Mykola Leontovych's Shchedryk (IMSLP #818766, revised 2022-10-30), with interpreted tempo and dynamics. Credit and [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) apply to the local adaptation. Neither score nor rendering is included here. The JSON `notes` array contains `[milliseconds, voice (0 bass to 3 soprano), strength]` for each attack. The audio uses the same split DAC routing as the other performances.
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.

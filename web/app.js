@@ -70,6 +70,7 @@ const kind = (p) =>
     carol: 'Carol of the Bells',
     cathedral: 'Cathedral Edition',
     shchedryk: 'Shchedryk',
+    satb: 'Shchedryk',
     temple: 'Temple bell',
     hourly: 'Westminster',
   })[p.kind]
@@ -80,6 +81,7 @@ function update(s) {
   }
   if (s.error && s.error !== state?.error) toast('Audio failed: ' + s.error)
   state = s
+  $('satbRow').hidden = !s.satb
   if (!subPending && !subTimer && Number.isInteger(s.sub_db)) showSub(s.sub_db)
   connection(true)
   const iso = s.local_time,
@@ -115,6 +117,7 @@ function update(s) {
         carol: 'Bell choir · 1:15',
         cathedral: 'Four choirs · 1:44',
         shchedryk: '1922 Edition · 1:17',
+        satb: 'SATB Edition · 1:15',
         temple: 'Violet wave',
       }[s.playing.kind]
       ?? s.playing.count + ' hour strike' + (s.playing.count === 1 ? '' : 's'))

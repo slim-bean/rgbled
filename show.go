@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"os"
 	"sync/atomic"
@@ -52,6 +53,7 @@ type output struct {
 }
 type show struct {
 	recordedHorn bool
+	performances map[string]*choir
 	subGain      atomic.Int32
 	state
 	*remote
@@ -77,6 +79,16 @@ type show struct {
 func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s := &show{remote: r, out: out, clock: clock, sim: sim, scenes: map[string]pattern.Scene{}, rot: newRotation(), pixels: make([]led.LED, ledCount), bank: makeSamples()}
 	s.setSub(defaultSubDB)
+	s.performances = maps.Clone(choirs)
+	if clock.WavDir != "" {
+		if c, err := loadSATB(clock.WavDir); err == nil {
+			s.performances["satb"] = c
+			s.SATB = true
+			log.Printf("Loaded SATB performance (%d cues)", len(c.notes))
+		} else if !os.IsNotExist(err) {
+			log.Printf("SATB unavailable: %v", err)
+		}
+	}
 	if clock.WavDir != "" && !sim {
 		var err error
 		if e := loadMelody(clock.WavDir, &s.bank); e == nil {
@@ -155,7 +167,7 @@ func (s *show) start(p *performance) {
 	go func() {
 		if s.sim {
 			duration := 31 * time.Second
-			if c := choirs[p.Kind]; c != nil {
+			if c := s.performances[p.Kind]; c != nil {
 				duration = c.duration
 			}
 			if p.Kind == "hourly" {
@@ -166,7 +178,7 @@ func (s *show) start(p *performance) {
 			case <-ctx.Done():
 			}
 			done <- nil
-		} else if c := choirs[p.Kind]; c != nil {
+		} else if c := s.performances[p.Kind]; c != nil {
 			done <- s.clock.playChoir(ctx, c)
 		} else if p.Kind == "temple" {
 			done <- s.clock.playTemple(ctx)
@@ -227,7 +239,10 @@ func (s *show) handle(a action, now time.Time) int {
 			return 400
 		}
 		lead := bellLead
-		c := choirs[a.Kind]
+		c := s.performances[a.Kind]
+		if a.Kind == "satb" && c == nil {
+			return 503
+		}
 		switch {
 		case c != nil:
 			lead = time.Duration(c.notes[0][0]) * time.Millisecond
@@ -326,7 +341,7 @@ func (s *show) draw(now time.Time) {
 		s.news = time.Time{}
 	}
 	if s.Playing != nil {
-		if c := choirs[s.Playing.Kind]; c != nil {
+		if c := s.performances[s.Playing.Kind]; c != nil {
 			c.frame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Start)), c.notes)
 		} else if s.Playing.Kind == "temple" {
 			t := now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds()

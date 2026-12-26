@@ -332,6 +332,9 @@ h3 {
 .play[data-kind='shchedryk'] {
   background: #a5dbff;
 }
+.play[data-kind='satb'] {
+  background: #d9c3ff;
+}
 .play[data-kind='temple'] {
   color: #f0daff;
   background: #533d68;
