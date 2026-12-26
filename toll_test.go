@@ -2,9 +2,50 @@ package main
 
 import (
 	"encoding/binary"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestIsolatedToll(t *testing.T) {
+	dir := t.TempDir()
+	fixture := func(name string, intro int, sub uint16) {
+		const rate = 48000
+		data := make([]byte, 44+(intro+14)*rate*4)
+		le := binary.LittleEndian
+		copy(data, "RIFF")
+		le.PutUint32(data[4:], uint32(len(data)-8))
+		copy(data[8:], "WAVEfmt ")
+		le.PutUint32(data[16:], 16)
+		le.PutUint16(data[20:], 1)
+		le.PutUint16(data[22:], 2)
+		le.PutUint32(data[24:], rate)
+		le.PutUint32(data[28:], rate*4)
+		le.PutUint16(data[32:], 4)
+		le.PutUint16(data[34:], 16)
+		copy(data[36:], "data")
+		le.PutUint32(data[40:], uint32(len(data)-44))
+		le.PutUint16(data[44+intro*rate*4:], sub)
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixture("01.wav", 20, 50)
+	for _, want := range []int16{50, 120} {
+		if want == 120 {
+			fixture("toll.wav", 0, 120)
+		}
+		pcm, err := loadToll(dir)
+		if err != nil || len(pcm) != 14*48000*2 || pcm[0] != want {
+			t.Fatalf("expected toll %d: %v", want, err)
+		}
+	}
+	fixture("toll.wav", 0, 227)
+	if _, err := loadToll(dir); err == nil {
+		t.Fatal("accepted unsafe toll")
+	}
+}
 
 func TestTollPad(t *testing.T) {
 	s := simulation()

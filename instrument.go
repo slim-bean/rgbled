@@ -37,24 +37,31 @@ func band(note string) int {
 
 type samples [len(noteNames)][]int16
 
-// Use the deployed mix, not the unattenuated master. prepare_audio.py writes
-// canonical PCM WAVs with a 44-byte header. The one o'clock tail contains
-// just one toll and its natural decay. Keep both channels interleaved.
+// Keep the pad independent of scheduled recordings. If no isolated strike
+// is installed, the last 14 seconds of the one o'clock mix are one toll.
 func loadToll(dir string) ([]int16, error) {
-	f, err := os.Open(filepath.Join(dir, "01.wav"))
+	pcm, err := readToll(filepath.Join(dir, "toll.wav"), 0)
+	if os.IsNotExist(err) {
+		return readToll(filepath.Join(dir, "01.wav"), 20)
+	}
+	return pcm, err
+}
+
+func readToll(path string, skipSeconds int) ([]int16, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	const intro = 20 * 48000 * 4
+	intro := skipSeconds * 48000 * 4
 	const tail = 14 * 48000 * 4
 	var header [44]byte
 	if _, err := io.ReadFull(f, header[:]); err != nil {
 		return nil, err
 	}
 	le := binary.LittleEndian
-	if string(header[:4]) != "RIFF" || string(header[8:16]) != "WAVEfmt " || le.Uint16(header[20:]) != 1 || le.Uint16(header[22:]) != 2 || le.Uint32(header[24:]) != 48000 || le.Uint16(header[34:]) != 16 || string(header[36:40]) != "data" || le.Uint32(header[40:]) != intro+tail {
-		return nil, fmt.Errorf("expected rendered 34s stereo 48 kHz 16-bit 01.wav")
+	if string(header[:4]) != "RIFF" || string(header[8:16]) != "WAVEfmt " || le.Uint16(header[20:]) != 1 || le.Uint16(header[22:]) != 2 || le.Uint32(header[24:]) != 48000 || le.Uint16(header[34:]) != 16 || string(header[36:40]) != "data" || le.Uint32(header[40:]) != uint32(intro+tail) {
+		return nil, fmt.Errorf("expected rendered %ds stereo 48 kHz 16-bit %s", skipSeconds+14, path)
 	}
 	if _, err = f.Seek(int64(len(header)+intro), io.SeekStart); err != nil {
 		return nil, err
@@ -65,7 +72,7 @@ func loadToll(dir string) ([]int16, error) {
 	}
 	for i := 0; i < len(pcm); i += 2 {
 		if pcm[i] < -226 || pcm[i] > 226 || pcm[i+1] < -6000 || pcm[i+1] > 6000 {
-			return nil, fmt.Errorf("01.wav exceeds calibrated levels; check channel order and gain")
+			return nil, fmt.Errorf("%s exceeds calibrated levels; check channel order and gain", path)
 		}
 	}
 	return pcm, nil

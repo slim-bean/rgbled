@@ -91,6 +91,8 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 		s.bank[tollPad], err = loadToll(clock.WavDir)
 		if err != nil {
 			log.Printf("hour toll pad unavailable: %v", err)
+		} else {
+			log.Printf("Loaded hour toll pad (%d stereo frames)", len(s.bank[tollPad])/2)
 		}
 	}
 	for _, p := range s.rot.items {
