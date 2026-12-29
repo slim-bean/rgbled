@@ -65,7 +65,25 @@ function build(effects) {
 function clockText(h, m) {
   return `${+h % 12 || 12}:${m} ${+h >= 12 ? 'PM' : 'AM'}`
 }
-const kind = (p) =>
+const concerts = {
+  mars: ['Mars, the Bringer of War', 'Holst · The Planets'],
+  mountain: ['In the Hall of the Mountain King', 'Grieg · Peer Gynt'],
+  bach: ['Little Fugue in G minor', 'Bach · Exposition'],
+  prelude: ['Prelude in C♯ minor', 'Rachmaninoff · Lento'],
+  kyiv: ['The Great Gate of Kyiv', 'Mussorgsky · Opening'],
+}
+function concertDetail(id, seconds) {
+  return `${concerts[id][1]} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+for (const [id, [title]] of Object.entries(concerts)) {
+  const row = document.createElement('div')
+  row.className = 'row'
+  row.id = id + 'Row'
+  row.hidden = true
+  row.innerHTML = `<div><b>${title}</b><p></p></div><button class="play" data-kind="${id}" aria-label="Play ${title}">▶ &nbsp; Play</button>`
+  $('concerts').append(row)
+}
+const kind = (p) => concerts[p.kind]?.[0] ??
   ({
     carol: 'Carol of the Bells',
     cathedral: 'Cathedral Edition',
@@ -82,6 +100,12 @@ function update(s) {
   if (s.error && s.error !== state?.error) toast('Audio failed: ' + s.error)
   state = s
   $('satbRow').hidden = !s.satb
+  $('concerts').hidden = !Object.keys(concerts).some(id => s.concerts?.[id])
+  for (const id of Object.keys(concerts)) {
+    const row = $(id + 'Row')
+    row.hidden = !s.concerts?.[id]
+    if (!row.hidden) row.querySelector('p').textContent = concertDetail(id, s.concerts[id])
+  }
   $$('#keys .gong').forEach((b) => (b.hidden = !s.gongs))
   $('subHelp').textContent = (s.gongs ? 'Toll & gongs' : 'Hour toll only') + ' · shared across remotes'
   if (!subPending && !subTimer && Number.isInteger(s.sub_db)) showSub(s.sub_db)
@@ -115,7 +139,9 @@ function update(s) {
       ? s.effects.find((e) => e.id === s.effect)?.name
       : 'Lights off'
   $('detail').textContent = s.playing
-    ? ({
+    ? s.concerts?.[s.playing.kind]
+      ? concertDetail(s.playing.kind, s.concerts[s.playing.kind])
+      : ({
         carol: 'Bell choir · 1:15',
         cathedral: 'Four choirs · 1:44',
         shchedryk: '1922 Edition · 1:17',

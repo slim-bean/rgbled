@@ -61,6 +61,18 @@ Run `python3 prepare_shchedryk.py /tmp/tree-mix --engine ../bellfoundry/build/be
 
 The fourth button appears when `satb.wav` and `satb.json` are installed together in `RGBLED_WAV` at startup. Preserve both files on refresh. This 75-second bell adaptation uses the supplied Ben Kwong SATB edition of Mykola Leontovych's Shchedryk (IMSLP #818766, revised 2022-10-30), with interpreted tempo and dynamics. Credit and [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) apply to the local adaptation. Neither score nor rendering is included here. The JSON `notes` array contains `[milliseconds, voice (0 bass to 3 soprano), strength]` for each attack. The audio uses the same split DAC routing as the other performances.
 
+## Concert selections · manual only
+
+Bells → Performances lists installed selections. Preserve each local `ID.wav` / `ID.json` pair when refreshing `RGBLED_WAV`. Restart to load them. The [control API](docs/control-api.md) describes the cue format, availability and scheduling guard. These are bell reductions, not full orchestral recordings. No sheet music, local cues or concert audio are embedded.
+
+| ID | Selection and historical source | Lighting |
+| --- | --- | --- |
+| `mars` | Holst, Mars: opening and coda fantasia with tam-tam. Goodwin & Tabb 1921 pp. 1–6, 31 (IMSLP 1014402) and RCM MS 4558 | Descending ember bands |
+| `mountain` | Grieg, In the Hall of the Mountain King. Peters plate 7190, c. 1890 pp. 12–15 (IMSLP 36764) | Accelerating green spiral turning red |
+| `bach` | Bach, Little Fugue in G minor, through the first beat of bar 22. Bach-Gesellschaft vol. 38, 1891 pp. 116–117 (IMSLP 4395) | Four interwoven voices |
+| `prelude` | Rachmaninoff, Prelude in C♯ minor, Lento. [Whaley, Royce c. 1909](https://archive.org/details/CSM_001681), plate 1214-5 | Expanding rose and violet pulses |
+| `kyiv` | Mussorgsky, The Great Gate of Kyiv, opening. [Bessel 1886, reprinted 1918](https://hdl.handle.net/1802/13415) pp. 33–34 | Blue and gold arches |
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.

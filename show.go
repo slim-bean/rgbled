@@ -81,6 +81,16 @@ func newShow(r *remote, out output, clock TreeBells, sim bool) *show {
 	s.setSub(defaultSubDB)
 	s.performances = maps.Clone(choirs)
 	if clock.WavDir != "" {
+		s.Concerts = make(map[string]int)
+		for id := range concerts {
+			if c, err := loadConcert(clock.WavDir, id); err == nil {
+				s.performances[id] = c
+				s.Concerts[id] = int(c.duration / time.Second)
+				log.Printf("Loaded %s (%d cues)", id, len(c.notes))
+			} else if !os.IsNotExist(err) {
+				log.Printf("%s unavailable: %v", id, err)
+			}
+		}
 		if c, err := loadSATB(clock.WavDir); err == nil {
 			s.performances["satb"] = c
 			s.SATB = true
@@ -247,7 +257,7 @@ func (s *show) handle(a action, now time.Time) int {
 		}
 		lead := bellLead
 		c := s.performances[a.Kind]
-		if a.Kind == "satb" && c == nil {
+		if _, concert := concerts[a.Kind]; (concert || a.Kind == "satb") && c == nil {
 			return 503
 		}
 		switch {

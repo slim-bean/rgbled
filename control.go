@@ -34,21 +34,22 @@ type performance struct {
 	Source string `json:"source"`
 }
 type state struct {
-	Now     int64        `json:"now_ms"`
-	Local   string       `json:"local_time"`
-	Effects []effectInfo `json:"effects"`
-	Effect  string       `json:"effect"`
-	Hold    string       `json:"hold"`
-	Until   int64        `json:"until_ms"`
-	Lights  bool         `json:"lights"`
-	SubDB   int          `json:"sub_db"`
-	SATB    bool         `json:"satb"`
-	Gongs   bool         `json:"gongs"`
-	Playing *performance `json:"playing"`
-	Pending *performance `json:"pending"`
-	Next    *performance `json:"next"`
-	Hour    *performance `json:"next_hourly"`
-	Error   string       `json:"error"`
+	Now      int64          `json:"now_ms"`
+	Local    string         `json:"local_time"`
+	Effects  []effectInfo   `json:"effects"`
+	Effect   string         `json:"effect"`
+	Hold     string         `json:"hold"`
+	Until    int64          `json:"until_ms"`
+	Lights   bool           `json:"lights"`
+	SubDB    int            `json:"sub_db"`
+	SATB     bool           `json:"satb"`
+	Concerts map[string]int `json:"concerts,omitempty"` // Available manual selections, seconds.
+	Gongs    bool           `json:"gongs"`
+	Playing  *performance   `json:"playing"`
+	Pending  *performance   `json:"pending"`
+	Next     *performance   `json:"next"`
+	Hour     *performance   `json:"next_hourly"`
+	Error    string         `json:"error"`
 }
 type action struct {
 	Op       string `json:"-"`
