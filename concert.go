@@ -18,6 +18,8 @@ import (
 type palette [4][3]float64
 
 var concerts = map[string]palette{
+	"virtuoso": {{255, 238, 70}, {255, 118, 0}},
+	"chaos":    {{255, 245, 110}, {255, 84, 0}},
 	"mountain": {{0, 115, 68}, {26, 231, 96}, {185, 254, 73}, {255, 172, 12}},
 	"bach":     {{95, 51, 255}, {30, 136, 255}, {59, 253, 223}, {255, 234, 163}},
 	"prelude":  {{135, 7, 49}, {243, 37, 91}, {181, 74, 249}, {255, 180, 200}},
@@ -44,9 +46,17 @@ func loadConcert(dir, id string) (*choir, error) {
 	if score.Seconds < 2 || score.Seconds > 600 || len(score.Notes) == 0 || len(score.Notes) > 30000 {
 		return nil, fmt.Errorf("invalid concert length")
 	}
-	last := 0
+	// Flight cues carry a single sounding melody pitch rather than a voice ID.
+	low, high := 0, 3
+	switch id {
+	case "virtuoso":
+		low, high = 39, 86
+	case "chaos":
+		low, high = 30, 77
+	}
+	last := -1
 	for _, n := range score.Notes {
-		if n[0] < last || n[0] >= score.Seconds*1000 || n[1] < 0 || n[1] > 3 || n[2] < 1 || n[2] > 127 {
+		if n[0] < 0 || n[0] < last || (low > 0 && n[0] == last) || n[0] >= score.Seconds*1000 || n[1] < low || n[1] > high || n[2] < 1 || n[2] > 127 {
 			return nil, fmt.Errorf("invalid cue %v", n)
 		}
 		last = n[0]
@@ -71,6 +81,10 @@ func loadConcert(dir, id string) (*choir, error) {
 		return nil, fmt.Errorf("invalid stereo concert recording")
 	}
 	return &choir{file: file, notes: score.Notes, duration: time.Duration(score.Seconds) * time.Second, frame: func(frame []led.LED, elapsed time.Duration, notes [][3]int) {
+		if low > 0 {
+			flightFrame(frame, int(elapsed.Milliseconds()), notes, low, high, colors, score.Seconds*1000, id == "chaos")
+			return
+		}
 		concertFrame(frame, int(elapsed.Milliseconds()), notes, id, colors, score.Seconds*1000)
 	}}, nil
 }

@@ -66,6 +66,8 @@ function clockText(h, m) {
   return `${+h % 12 || 12}:${m} ${+h >= 12 ? 'PM' : 'AM'}`
 }
 const concerts = {
+  virtuoso: ['Flight of the Bumblebee', 'A · Virtuoso'],
+  chaos: ['Flight of the Bumblebee', 'B · Absolute Chaos'],
   mars: ['Mars, the Bringer of War', 'Holst · The Planets'],
   mountain: ['In the Hall of the Mountain King', 'Grieg · Peer Gynt'],
   bach: ['Little Fugue in G minor', 'Bach · Exposition'],
@@ -80,7 +82,7 @@ for (const [id, [title]] of Object.entries(concerts)) {
   row.className = 'row'
   row.id = id + 'Row'
   row.hidden = true
-  row.innerHTML = `<div><b>${title}</b><p></p></div><button class="play" data-kind="${id}" aria-label="Play ${title}">▶ &nbsp; Play</button>`
+  row.innerHTML = `<div><b>${title}</b><p></p></div><button class="play" data-kind="${id}" aria-label="Play ${title}, ${concerts[id][1]}">▶ &nbsp; Play</button>`
   $('concerts').append(row)
 }
 const kind = (p) => concerts[p.kind]?.[0] ??

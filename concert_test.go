@@ -38,10 +38,36 @@ func TestConcerts(t *testing.T) {
 	}
 	for id := range concerts {
 		put(id+".wav", data)
-		put(id+".json", []byte(`{"seconds":3,"notes":[[250,0,90],[500,3,100]]}`))
+		cues := `{"seconds":3,"notes":[[250,0,90],[500,3,100]]}`
+		if id == "virtuoso" || id == "chaos" {
+			for _, bad := range []string{cues, `{"seconds":3,"notes":[[250,60,90],[250,62,100]]}`} {
+				put(id+".json", []byte(bad))
+				if _, err := loadConcert(dir, id); err == nil {
+					t.Fatal("invalid flight accepted")
+				}
+			}
+			cues = `{"seconds":3,"notes":[[250,42,90],[500,74,100],[750,48,100]]}`
+		}
+		put(id+".json", []byte(cues))
 		c, err := loadConcert(dir, id)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if id == "virtuoso" {
+			prev := -1
+			for _, ms := range []int{250, 445, 500} {
+				c.frame(base.pixels, time.Duration(ms)*time.Millisecond, c.notes)
+				peak := 0
+				for i, p := range base.pixels {
+					if p.Green > base.pixels[peak].Green {
+						peak = i
+					}
+				}
+				if peak <= prev {
+					t.Fatal("comet failed to follow rising pitch")
+				}
+				prev = peak
+			}
 		}
 		for _, ms := range []int{0, 250, 500, 3000} {
 			c.frame(base.pixels, time.Duration(ms)*time.Millisecond, c.notes)

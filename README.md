@@ -67,6 +67,8 @@ Bells → Performances lists installed selections. Preserve each local `ID.wav` 
 
 | ID | Selection and historical source | Lighting |
 | --- | --- | --- |
+| `virtuoso` | Rimsky-Korsakov, Flight of the Bumblebee, A. Short-decay carillon, dry. [The Tale of Tsar Saltan, Act III](https://imslp.org/wiki/The_Tale_of_Tsar_Saltan_(opera)_(Rimsky-Korsakov,_Nikolay)), Bessel c. 1901, plate 4849 pp. 159–162 (IMSLP 29126) | Yellow comet tracing the melody |
+| `chaos` | Flight of the Bumblebee, B. Same source, accelerating steel-struck Minster bells with octave doublings and cathedral acoustics | Growing swarm with amber trails |
 | `mars` | Holst, Mars: opening and coda fantasia with tam-tam. Goodwin & Tabb 1921 pp. 1–6, 31 (IMSLP 1014402) and RCM MS 4558 | Descending ember bands |
 | `mountain` | Grieg, In the Hall of the Mountain King. Peters plate 7190, c. 1890 pp. 12–15 (IMSLP 36764) | Accelerating green spiral turning red |
 | `bach` | Bach, Little Fugue in G minor, through the first beat of bar 22. Bach-Gesellschaft vol. 38, 1891 pp. 116–117 (IMSLP 4395) | Four interwoven voices |
