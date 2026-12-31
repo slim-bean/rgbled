@@ -15,7 +15,7 @@ import (
 )
 
 func simulation() *show {
-	return newShow(newRemote(), output{func([]led.LED) {}, func(bool) {}, func([]led.LED) {}}, TreeBells{}, true)
+	return newShow(newRemote(), output{func([]led.LED) {}, func(bool) {}}, TreeBells{}, true)
 }
 func TestHoldAndPriority(t *testing.T) {
 	s := simulation()

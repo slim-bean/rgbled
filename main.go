@@ -11,7 +11,6 @@ import (
 
 	led "github.com/aggronerd/rpio-apa102"
 	"github.com/stianeikeland/go-rpio/v4"
-	"rgbled/pkg/pattern"
 )
 
 const ledCount = 180
@@ -23,7 +22,7 @@ func main() {
 	defer cancel()
 	sim := os.Getenv("RGBLED_SIMULATE") == "1"
 	mode := os.Getenv("RGBLED_TEST")
-	out := output{func([]led.LED) {}, func(bool) {}, func([]led.LED) {}}
+	out := output{func([]led.LED) {}, func(bool) {}}
 	if !sim {
 		if err := rpio.Open(); err != nil {
 			log.Fatal(err)
@@ -41,7 +40,7 @@ func main() {
 			} else {
 				star.Low()
 			}
-		}, func(frame []led.LED) { pattern.NewYear{}.Display(controller, frame) }}
+		}}
 		defer func() { controller.Write(make([]led.LED, ledCount)); controller.Finish() }()
 	}
 	remote := newRemote()

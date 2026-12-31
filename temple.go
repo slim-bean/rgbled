@@ -7,18 +7,23 @@ import (
 	led "github.com/aggronerd/rpio-apa102"
 )
 
-// The first and last strikes of the day are Westminster, at 07:00 and 22:00.
+// Ordinary days run 07:00 to 22:00. Only the midnight show can resume mid-file.
 // The temple recording includes three seconds of sub wake-up and silence.
 func chimeDue(now, last time.Time, delay time.Duration) (time.Time, bool) {
+	if mid := yearBoundary(now); !mid.IsZero() {
+		elapsed := now.Add(delay).Sub(mid)
+		if elapsed >= -yearLead && elapsed < yearTail {
+			return mid, !mid.Equal(last)
+		}
+	}
 	target := bellNext(now)
 	lead := bellLead
 	if now.Minute() < 30 {
 		target = target.Add(-30 * time.Minute)
 		lead = templeLead
 	}
-	minutes := target.Hour()*60 + target.Minute()
 	late := now.Sub(target.Add(-lead - delay))
-	return target, minutes >= 7*60 && minutes <= 22*60 && !target.Equal(last) && late >= 0 && late < time.Second
+	return target, scheduledTime(target) && !target.Equal(last) && late >= 0 && late < time.Second
 }
 
 // The front crosses each half of the spiral in 2.4 s. Behind it, the violet

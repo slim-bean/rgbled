@@ -23,6 +23,19 @@ POST with `Content-Type: application/json`. `202` accepted, `400` invalid, `409`
 - `/play` `{"kind":"hourly","count":3}` (1–12), `{"kind":"temple"}`, `{"kind":"carol"}`, `{"kind":"cathedral"}` or `{"kind":"shchedryk"}`. When state reports `satb:true`, `{"kind":"satb"}` plays the optional local SATB edition (75 s, first note +250 ms); otherwise it returns 503. All carols are manual only. The original lasts 75.25 s (first note +200 ms); Cathedral Edition lasts 104 s and Shchedryk 1922 Edition lasts 77.17 s (both +250 ms). Each returns 409 if its duration plus 1 s margin would overlap the next scheduled start. Retry after the scheduled show; it does not queue automatically. Optional `delay_ms` 0–120000, e.g. 60000 for BLE upload lead. Delay targets **file start**, not first toll.
 - `/stop` `{}` cancels pending/active audio including live voices, not future scheduled shows.
 
+## New Year's Eve (tree local time)
+
+Use `GET /api/v1/events`. At 23:55, 23:56, 23:57, 23:58, 23:59 and 00:00 the tree automatically sends `signal` with `minutes_to_midnight` = 5, 4, 3, 2, 1, 0. Distinguish these from manual previews by `source`. Example:
+
+```text
+event: signal
+data: {"source":"newyear","minutes_to_midnight":1,"local_time":"2026-12-31T23:59:00-05:00","at_ms":1798779540000,"midnight_ms":1798779600000}
+```
+
+`at_ms` is the exact minute boundary, not packet arrival. Deduplicate on `at_ms`. For a live seconds display, use `max(0, ceil((midnight_ms - now_ms)/1000))` with the synchronized Pi clock. Zero is a valid cue. No replay: from 23:00 until 01:00, `state.new_year_ms` carries the same midnight target for advance staging and recovery. Time signals are independent of playback and Stop.
+
+The extra 23:00 Westminster uses `hourly`. Midnight is schedule-only `kind:newyear`, `count:12`, `start_ms` = 23:58:57, `strike_ms` = midnight. Look in `next` then `playing`, **not** `next_hourly` (reserved for Westminster). No intro melody. Twelve strikes 4500 ms apart; file ends 00:01:03.500.
+
 ## Pixel64 and clock subscribers
 
 `GET /state` or `curl -N http://127.0.0.1:8080/api/v1/events`. Server-sent events, JSON on each `data:` line. Named `state` on connect, on changes and once per second; `strike` for live pads (`note`, `velocity`, `at_ms`). Reconnect on EOF; no replay. Times are integer Unix milliseconds. Use `local_time` (RFC3339 with offset) for time of day. Never schedule BLE from packet arrival times.

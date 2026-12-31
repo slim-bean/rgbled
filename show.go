@@ -18,7 +18,9 @@ var ids = map[string]string{"Northern Lights": "aurora", "First Snow": "snow", "
 
 func planned(target time.Time) *performance {
 	kind, lead, count := "hourly", bellLead, bellCount(target)
-	if target.Minute() == 30 {
+	if target.Equal(yearBoundary(target)) {
+		kind, lead = "newyear", yearLead
+	} else if target.Minute() == 30 {
 		kind, lead, count = "temple", templeLead, 1
 	}
 	return &performance{kind, count, target.Add(-lead).UnixMilli(), target.UnixMilli(), "schedule"}
@@ -28,8 +30,7 @@ func planned(target time.Time) *performance {
 func upcoming(now time.Time) (next, hour *performance) {
 	target := bellNext(now).Add(-30 * time.Minute)
 	for ; hour == nil; target = target.Add(30 * time.Minute) {
-		minutes := target.Hour()*60 + target.Minute()
-		if minutes < 420 || minutes > 1320 {
+		if !scheduledTime(target) {
 			continue
 		}
 		p := planned(target)
@@ -47,9 +48,8 @@ func upcoming(now time.Time) (next, hour *performance) {
 }
 
 type output struct {
-	write   func([]led.LED)
-	star    func(bool)
-	newYear func([]led.LED)
+	write func([]led.LED)
+	star  func(bool)
 }
 type show struct {
 	recordedHorn bool
@@ -65,7 +65,7 @@ type show struct {
 	pixels                              []led.LED
 	began, lastPreview, news, scheduled time.Time
 	dark                                bool
-	afterparty                          int // original 100 scenes after the New Year's countdown
+	lastSignal                          time.Time
 	hits                                chan hit
 	bank                                samples
 	flashes                             [len(noteNames)]time.Time
@@ -145,6 +145,10 @@ func (s *show) announce(now time.Time) {
 	s.Now = now.UnixMilli()
 	s.Local = now.Format(time.RFC3339)
 	s.Next, s.Hour = upcoming(now)
+	s.NewYear = 0
+	if midnight := yearBoundary(now); !midnight.IsZero() {
+		s.NewYear = midnight.UnixMilli()
+	}
 	s.news = now
 	s.publish("state", s.state)
 }
@@ -187,7 +191,9 @@ func (s *show) start(p *performance) {
 			if c := s.performances[p.Kind]; c != nil {
 				duration = c.duration
 			}
-			if p.Kind == "hourly" {
+			if p.Kind == "newyear" {
+				duration = yearLead + yearTail
+			} else if p.Kind == "hourly" {
 				duration = 34*time.Second + time.Duration(p.Count-1)*bellGap
 			}
 			select {
@@ -195,6 +201,8 @@ func (s *show) start(p *performance) {
 			case <-ctx.Done():
 			}
 			done <- nil
+		} else if p.Kind == "newyear" {
+			done <- s.clock.playNewYear(ctx, time.UnixMilli(p.Strike))
 		} else if c := s.performances[p.Kind]; c != nil {
 			done <- s.clock.playChoir(ctx, c)
 		} else if p.Kind == "temple" {
@@ -279,6 +287,15 @@ func (s *show) handle(a action, now time.Time) int {
 		}
 		start := now.Add(time.Duration(a.Delay)*time.Millisecond + s.clock.Delay)
 		next, _ := upcoming(now)
+		if next.Kind == "newyear" && c == nil {
+			duration := 31 * time.Second
+			if a.Kind == "hourly" {
+				duration = 34*time.Second + time.Duration(a.Count-1)*bellGap
+			}
+			if start.Add(duration+time.Second).UnixMilli() >= next.Start {
+				return 409
+			}
+		}
 		if c != nil && start.Add(c.duration+time.Second).UnixMilli() >= next.Start {
 			return 409
 		}
@@ -330,15 +347,13 @@ func (s *show) choose(now time.Time) {
 	s.news = time.Time{}
 }
 func (s *show) advance(now time.Time) {
+	s.yearSignal(now)
 	if s.Until > 0 && now.UnixMilli() >= s.Until {
 		s.Hold = ""
 		s.Until = 0
 		s.choose(now)
 	}
 	if s.Effect == "" || now.Sub(s.began) >= s.scenes[s.Effect].Duration() {
-		if s.afterparty > 0 {
-			s.afterparty--
-		}
 		s.choose(now)
 	}
 	if target, due := chimeDue(now, s.scheduled, s.clock.Delay); due && (s.clock.WavDir != "" || s.sim) {
@@ -351,14 +366,16 @@ func (s *show) advance(now time.Time) {
 	}
 }
 func (s *show) draw(now time.Time) {
-	lights := now.Hour() >= 6 || s.afterparty > 0
+	lights := lightsOn(now)
 	if lights != s.Lights {
 		s.out.star(lights)
 		s.Lights = lights
 		s.news = time.Time{}
 	}
 	if s.Playing != nil {
-		if c := s.performances[s.Playing.Kind]; c != nil {
+		if s.Playing.Kind == "newyear" {
+			yearFrame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds())
+		} else if c := s.performances[s.Playing.Kind]; c != nil {
 			c.frame(s.pixels, now.Sub(time.UnixMilli(s.Playing.Start)), c.notes)
 		} else if s.Playing.Kind == "temple" {
 			t := now.Sub(time.UnixMilli(s.Playing.Strike)).Seconds()
@@ -376,7 +393,9 @@ func (s *show) draw(now time.Time) {
 			hourFrame(s.pixels, s.cues[0], now)
 		}
 	} else {
-		if lights {
+		if mid := yearBoundary(now); !mid.IsZero() && now.Before(mid) && mid.Sub(now) <= 5*time.Minute && !mid.Equal(s.scheduled) {
+			yearFrame(s.pixels, now.Sub(mid).Seconds())
+		} else if lights {
 			s.scenes[s.Effect].Frame(s.pixels, now.Sub(s.began))
 		} else {
 			clear(s.pixels)
@@ -444,7 +463,6 @@ func (s *show) run(ctx context.Context) {
 	defer s.stop()
 	tick := time.NewTicker(time.Second / 30)
 	defer tick.Stop()
-	year := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -465,17 +483,9 @@ func (s *show) run(ctx context.Context) {
 			s.finish(err)
 		case <-tick.C:
 			now := time.Now()
-			if now.Month() == 12 && now.Day() == 31 && now.Hour() == 23 && now.Minute() == 59 && now.Second() >= 50 && now.Year() != year {
-				year = now.Year()
-				s.stop()
-				s.out.newYear(s.pixels)
-				s.afterparty = 100
-				s.choose(time.Now())
-				continue
-			}
 			s.advance(now)
 			s.draw(now)
-			if now.Sub(s.news) >= time.Second || now.Before(s.news) {
+			if now.Sub(s.news) >= time.Second || now.Before(s.news) || (s.NewYear != 0 && now.Unix() != s.news.Unix()) {
 				s.announce(now)
 			}
 		}
@@ -499,7 +509,7 @@ func (s *show) preview(ctx context.Context, kind string) {
 	defer s.stop()
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
-	s.Lights = time.Now().Hour() >= 6
+	s.Lights = lightsOn(time.Now())
 	for {
 		select {
 		case <-ctx.Done():

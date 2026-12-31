@@ -93,6 +93,7 @@ const kind = (p) => concerts[p.kind]?.[0] ??
     satb: 'Shchedryk',
     temple: 'Temple bell',
     hourly: 'Westminster',
+    newyear: 'New Year’s Eve',
   })[p.kind]
 function update(s) {
   if (!state) {
@@ -158,6 +159,17 @@ function update(s) {
         : s.until_ms
           ? Math.ceil((s.until_ms - s.now_ms) / 60000) + ' min remaining'
           : 'Until changed'
+  const midnight = s.new_year_ms - s.now_ms
+  if (s.playing?.kind === 'newyear' || (!busy && midnight > 63000 && midnight <= 300000)) {
+    const seconds = Math.ceil(midnight / 1000)
+    $('mode').textContent = midnight > 0 ? 'New Year’s Eve' : 'Happy New Year!'
+    $('current').textContent = midnight > 0
+      ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} to midnight`
+      : 'Midnight fireworks'
+    $('detail').textContent = midnight > 0
+      ? seconds > 60 ? 'The countdown begins' : 'The final minute'
+      : `Toll ${Math.min(12, 1 + Math.floor(-midnight / 4500))} of 12`
+  }
   $('shuffle').setAttribute('aria-pressed', !s.hold)
   $$('.tile').forEach((b) =>
     b.setAttribute('aria-pressed', b.dataset.effect === (s.hold || s.effect)),

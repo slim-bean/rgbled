@@ -75,6 +75,12 @@ Bells → Performances lists installed selections. Preserve each local `ID.wav` 
 | `prelude` | Rachmaninoff, Prelude in C♯ minor, Lento. [Whaley, Royce c. 1909](https://archive.org/details/CSM_001681), plate 1214-5 | Expanding rose and violet pulses |
 | `kyiv` | Mussorgsky, The Great Gate of Kyiv, opening. [Bessel 1886, reprinted 1918](https://hdl.handle.net/1802/13415) pp. 33–34 | Blue and gold arches |
 
+## New Year's Eve · automatic
+
+Pi local time, every December 31: one extra Westminster at 23:00, no extra half-hours. At 23:55 violet comets count off the minutes. The final minute has a gold fuse, gongs, ticking and ten Mellow downbeats. At midnight, twelve Mellow E2 strikes with multicolour fireworks replace the usual intro. Scenes resume after the last decay. The star relay and lights stay on until 01:00 January 1, even after a restart. See [six display signals](docs/control-api.md#new-years-eve-tree-local-time).
+
+Run `python3 prepare_newyear.py /path/to/production-wav /tmp/newyear.wav` against the calibrated `12.wav`, `mellow.s16le`, `gong-temple.wav` and `gong-rising.wav`. Install `newyear.wav` alongside them and preserve it during refreshes. This is split-DAC audio, not a desktop stereo preview. The show seeks to wall time on late launch; without this file, lights and signals still run and the tree plays just the toll section of `12.wav`. Stop cancels the active performance but not minute signals. Test with `go test -run TestNewYear` (set `RGBLED_CHECK_NEWYEAR` to the WAV directory for ALSA `null`).
+
 ## Animation guide
 
 Only the eight spiral scenes are in the rotation. Each plays once per 100-second shuffle, without back-to-back repeats. The original chases, Collide and Breath are still in `pkg/pattern/pattern.go` but disabled. The New Year's countdown is separate. The first LED is at the bottom of the diagrams. Colors are illustrative; the outer tree lights aren't shown.

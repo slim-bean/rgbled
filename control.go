@@ -36,6 +36,7 @@ type performance struct {
 type state struct {
 	Now      int64          `json:"now_ms"`
 	Local    string         `json:"local_time"`
+	NewYear  int64          `json:"new_year_ms,omitempty"`
 	Effects  []effectInfo   `json:"effects"`
 	Effect   string         `json:"effect"`
 	Hold     string         `json:"hold"`
